@@ -11,7 +11,7 @@
 #  Data source: Liquipedia (https://liquipedia.net/mobilelegends),
 #  licence CC-BY-SA 3.0. Their API rules: identify yourself with a
 #  User-Agent and wait at least 2 seconds between requests. This script
-#  follows those rules — please don't make it faster.
+#  follows those rules - please don't make it faster.
 # =====================================================================
 
 # ---------- 1. Which tournaments to collect (edit this list) ----------
@@ -134,7 +134,7 @@ foreach ($t in $Tournaments) {
     $count = 0
     foreach ($title in $texts.Keys) {
       foreach ($g in (Get-Games $texts[$title] $t.Region $t.Page $title)) {
-        # The same game can appear on two pages — keep it once
+        # The same game can appear on two pages - keep it once
         $key = "$($g.date)|$($g.team1)|$($g.team2)|$($g.t1h -join ',')|$($g.t2h -join ',')"
         if ($seen.ContainsKey($key)) { continue }
         $seen[$key] = $true

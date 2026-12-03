@@ -1,5 +1,5 @@
 ﻿/* =====================================================================
-   PRO MATCH DATA  (js/data/proMatches.js) â€” GENERATED FILE, don't edit by hand.
+   PRO MATCH DATA  (js/data/proMatches.js) - GENERATED FILE, don't edit by hand.
    Re-create it with tools\fetch-pro-matches.ps1 then tools\build-pro-data.ps1
 
    Source: Liquipedia (https://liquipedia.net/mobilelegends), CC-BY-SA 3.0
@@ -12,7 +12,7 @@ window.MLBB = window.MLBB || {};
 MLBB.proData = {
   source: "Liquipedia (CC-BY-SA 3.0)",
   collected: "2026-12-03",
-  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC TÃ¼rkiye", INTL: "M7 / MSC" },
+  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC T\u00fcrkiye", INTL: "M7 / MSC" },
   games: [
     ["2026-03-27","ID",[101,77,125,29,45],[131,114,116,122,58],[17,49,132,75,43],[38,128,68,71,53],1,"b",945],
     ["2026-03-27","ID",[131,42,84,47,71],[101,110,126,130,132],[17,49,116,43,114],[38,128,26,77,54],2,"b",837],

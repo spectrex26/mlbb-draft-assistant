@@ -1,5 +1,5 @@
-﻿/* =====================================================================
-   PATCH HISTORY  (js/data/patches.js) â€” GENERATED FILE.
+/* =====================================================================
+   PATCH HISTORY  (js/data/patches.js) - GENERATED FILE.
    Re-create with tools\fetch-patches.ps1
    Source: Liquipedia (CC-BY-SA 3.0). Collected: 2026-12-03
    changes: { heroId: "buff" | "nerf" | "adjust" | "revamp" }

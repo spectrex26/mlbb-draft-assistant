@@ -68,7 +68,7 @@ $rows = $patches | ForEach-Object {
 }
 @"
 /* =====================================================================
-   PATCH HISTORY  (js/data/patches.js) — GENERATED FILE.
+   PATCH HISTORY  (js/data/patches.js) - GENERATED FILE.
    Re-create with tools\fetch-patches.ps1
    Source: Liquipedia (CC-BY-SA 3.0). Collected: $today
    changes: { heroId: "buff" | "nerf" | "adjust" | "revamp" }

@@ -1,4 +1,6 @@
 # =====================================================================
+#  NOTE: keep this file plain ASCII (Windows PowerShell 5.1 misreads
+#  other characters). Write special letters as JS escapes, e.g. \u00fc = u-umlaut.
 #  BUILD PRO DATA  (tools/build-pro-data.ps1)
 # ---------------------------------------------------------------------
 #  Reads tools/output/pro-raw.json (made by fetch-pro-matches.ps1),
@@ -74,7 +76,7 @@ foreach ($g in $raw) {
 $today = (Get-Date).ToString("yyyy-MM-dd")
 $header = @"
 /* =====================================================================
-   PRO MATCH DATA  (js/data/proMatches.js) — GENERATED FILE, don't edit by hand.
+   PRO MATCH DATA  (js/data/proMatches.js) - GENERATED FILE, don't edit by hand.
    Re-create it with tools\fetch-pro-matches.ps1 then tools\build-pro-data.ps1
 
    Source: Liquipedia (https://liquipedia.net/mobilelegends), CC-BY-SA 3.0
@@ -87,7 +89,7 @@ window.MLBB = window.MLBB || {};
 MLBB.proData = {
   source: "Liquipedia (CC-BY-SA 3.0)",
   collected: "$today",
-  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC Türkiye", INTL: "M7 / MSC" },
+  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC T\u00fcrkiye", INTL: "M7 / MSC" },
   games: [
 "@
 $body = ($lines | ForEach-Object { "    " + $_ }) -join ",`n"
