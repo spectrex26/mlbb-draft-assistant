@@ -155,6 +155,7 @@ Write-Host ("Tournaments: " + (($Tournaments | ForEach-Object { $_.Page }) -join
 
 # ---------- 5. Run ----------
 $all = @()
+$failedCount = 0
 $seen = @{}
 foreach ($t in $Tournaments) {
   Write-Host "Collecting $($t.Page) ..."
@@ -175,9 +176,15 @@ foreach ($t in $Tournaments) {
     Write-Host "   $count games from $($titles.Count) pages"
   } catch {
     Write-Host "   FAILED: $($_.Exception.Message)" -ForegroundColor Red
+    $failedCount++
   }
 }
 
+# Safety: if Liquipedia refused us (or very little came back), keep the previous file
+if ($failedCount -gt 0 -or $all.Count -lt 1000) {
+  Write-Host "Only $($all.Count) games, $failedCount tournaments failed - NOT saving (previous data kept)" -ForegroundColor Red
+  exit 1
+}
 $all | ConvertTo-Json -Depth 5 -Compress | Out-File -Encoding utf8 $OutFile
 Write-Host ""
 Write-Host "Saved $($all.Count) games to $OutFile"

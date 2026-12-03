@@ -61,6 +61,7 @@ function Get-HeroId([string]$code) {
 
 # ---------- 3. Convert every game ----------
 $raw = Get-Content $RawFile -Raw | ConvertFrom-Json
+if (@($raw).Count -lt 1000) { Write-Host "Raw data has only $(@($raw).Count) games - NOT building (previous data kept)" -ForegroundColor Red; exit 1 }
 $lines = New-Object System.Collections.Generic.List[string]
 $skipped = 0
 foreach ($g in $raw) {
@@ -99,7 +100,8 @@ $body = ($lines | ForEach-Object { "    " + $_ }) -join ",`n"
 ($header + "`n" + $body + "`n  ]`n};`n") | Out-File -Encoding utf8 $OutFile
 
 Write-Host "Wrote $($lines.Count) games to js\data\proMatches.js ($skipped skipped)"
-$unknownFile = Join-Path $PSScriptRoot "output\unknown-codes.txt"
+# Saved next to this script (and uploaded) so the GitHub check can open an alert
+$unknownFile = Join-Path $PSScriptRoot "unknown-codes.txt"
 if ($unknown.Count) {
   Write-Host "Unknown hero codes (add them to `$Aliases):" -ForegroundColor Yellow
   $lines2 = $unknown.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) x$($_.Value)" }

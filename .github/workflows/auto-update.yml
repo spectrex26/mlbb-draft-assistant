@@ -6,8 +6,16 @@
 #   - when you press "Run workflow" on the Actions tab
 #   - whenever you push changes (then it only publishes)
 #
-#  Daily update: newest patches, newest MPL seasons + pro games,
-#  missing hero portraits -> data check -> save -> publish website.
+#  Daily: missing hero portraits (official site) -> data check + alerts
+#  -> save -> publish website.
+#
+#  NOTE: patches and pro matches are NOT downloaded here. Liquipedia
+#  blocks GitHub's shared computers (it asked for a CAPTCHA and warned
+#  that repeated tries can make the block permanent). They are collected
+#  by the owner's laptop instead (tools\auto-update-local.ps1, run daily
+#  by Windows Task Scheduler), which pushes the new data here; that push
+#  starts this workflow, which publishes it.
+#
 #  If the data check fails, nothing is saved and the website keeps the
 #  last good version. Things a human must decide become GitHub Issues,
 #  which GitHub emails to you.
@@ -33,26 +41,14 @@ concurrency:
 
 jobs:
   update-data:
-    # Only on the daily schedule or the manual button, not on your own pushes
-    if: github.event_name != 'push'
+    # Runs every time: daily, manual button, and on pushes (e.g. new data from the laptop),
+    # so alerts (new hero, revamp, unknown names) are checked right after new data arrives
     runs-on: windows-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Collect patches
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch-patches.ps1
-
-      - name: Collect pro matches (newest seasons found automatically)
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch-pro-matches.ps1
-
-      - name: Build pro data
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-pro-data.ps1
 
       - name: Download missing hero portraits
         shell: powershell
@@ -69,11 +65,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add js/data images/heroes
+          git add images/heroes
           if git diff --cached --quiet; then
-            echo "No new data today."
+            echo "No new portraits today."
           else
-            git commit -m "Auto-update: patches, pro matches, hero portraits"
+            git commit -m "Auto-update: hero portraits"
             git push
           fi
 

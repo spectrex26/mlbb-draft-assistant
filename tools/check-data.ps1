@@ -75,7 +75,7 @@ foreach ($pm in [regex]::Matches($patchJs, 'name:\s*"([^"]+)",\s*release:\s*"([^
 }
 
 # c) Hero nicknames the build did not recognise
-$unknownFile = Join-Path $PSScriptRoot "output\unknown-codes.txt"
+$unknownFile = Join-Path $PSScriptRoot "unknown-codes.txt"
 if (Test-Path $unknownFile) {
   $codes = (Get-Content $unknownFile) -join ", "
   $alerts += @{

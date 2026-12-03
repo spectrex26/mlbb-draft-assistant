@@ -58,7 +58,9 @@ for ($i = 0; $i -lt $titles.Count; $i += 50) {
     $patches += [pscustomobject]@{ name = ($p.title -replace '^Patch ', ''); release = $release; changes = $changes }
   }
 }
-$patches = $patches | Sort-Object release
+$patches = @($patches | Sort-Object release)
+# Safety: never replace good data with an empty result (e.g. Liquipedia refused us)
+if ($patches.Count -lt 1) { Write-Host "No patches downloaded - keeping the existing js/data/patches.js" -ForegroundColor Red; exit 1 }
 
 # 4. Write js/data/patches.js
 $today = (Get-Date).ToString("yyyy-MM-dd")

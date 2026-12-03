@@ -24,7 +24,13 @@ function Get-Slug([string]$name) {
 
 # 1. Official hero list (the same request the official hero page makes)
 $body = '{"pageSize":200,"pageIndex":1,"filters":[],"sorts":[{"data":{"field":"hero_id","order":"desc"},"type":"sequence"}],"object":[]}'
-$list = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body "https://api.gms.moontontech.com/api/gms/source/2669606/2756564"
+try {
+  $list = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body "https://api.gms.moontontech.com/api/gms/source/2669606/2756564"
+} catch {
+  # Not fatal: existing portraits stay, we just try again next time
+  Write-Host "Official hero list not reachable today: $($_.Exception.Message)" -ForegroundColor Yellow
+  exit 0
+}
 $heroes = $list.data.records | ForEach-Object { $_.data.hero.data }
 Write-Host "Official list: $($heroes.Count) heroes"
 
