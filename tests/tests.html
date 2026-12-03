@@ -26,6 +26,7 @@
   <script src="../js/logic/matchHistory.js"></script>
   <script src="../js/logic/proAnalysis.js"></script>
   <script src="../js/logic/myTiers.js"></script>
+  <script src="../js/logic/myComfort.js"></script>
   <script src="../js/logic/recommender.js"></script>
 
   <script>
@@ -213,6 +214,41 @@
           if (tierBackup === null) localStorage.removeItem("mlbbDraft.myTiers.v1");
           else localStorage.setItem("mlbbDraft.myTiers.v1", tierBackup);
           PA.reset();
+        }
+      });
+
+      section("Stage 8 – Comfort heroes");
+      safe("comfort", function () {
+        const C = MLBB.myComfort, B = MLBB.rules.BONUS.comfort;
+        const backup = localStorage.getItem("mlbbDraft.myComfort.v1");
+        try {
+          C.clear();
+          const empty = E.createDraft("tournament", {});
+          const sun = id("Sun");
+          const before = REC.scoreHero(sun, REC.buildContext(empty, "blue", false, { advise: "blue" }));
+          C.set(sun, 3);
+          check("Comfort stars are saved (Sun = 3)", C.get(sun) === 3);
+
+          const mine = REC.scoreHero(sun, REC.buildContext(empty, "blue", false, { advise: "blue" }));
+          check("★★★ comfort adds +" + B[3] + " to MY team's pick", part(mine, "comfort") && part(mine, "comfort").points === B[3]);
+          check("Comfort makes the total higher (" + before.total + " → " + mine.total + ")", mine.total > before.total);
+
+          const enemy = REC.scoreHero(sun, REC.buildContext(empty, "red", false, { advise: "blue" }));
+          check("No comfort bonus for the ENEMY team's picks", !part(enemy, "comfort"));
+
+          const myBan = REC.recommendBans(empty, "blue", { advise: "blue" }).find(function (r) { return r.heroId === sun; });
+          check("My comfort hero is pushed DOWN in my ban suggestions", part(myBan, "comfort") && part(myBan, "comfort").points === -B[3]);
+          const theirBan = REC.recommendBans(empty, "red", { advise: "blue" }).find(function (r) { return r.heroId === sun; });
+          check("Enemy ban suggestions are not changed by my comfort", !part(theirBan, "comfort"));
+
+          C.set(sun, 1);
+          const one = REC.scoreHero(sun, REC.buildContext(empty, "blue", false, { advise: "auto" }));
+          check("★ comfort adds +" + B[1] + " (advise: team on turn)", part(one, "comfort").points === B[1]);
+          C.set(sun, 0);
+          check("Removing comfort removes the bonus", !C.get(sun));
+        } finally {
+          if (backup === null) localStorage.removeItem("mlbbDraft.myComfort.v1");
+          else localStorage.setItem("mlbbDraft.myComfort.v1", backup);
         }
       });
     };

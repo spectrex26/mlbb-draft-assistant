@@ -359,6 +359,20 @@ window.MLBB = window.MLBB || {};
     return { points: max * s.banRate / maxBan, max: max, reasons: ["+ Banned in " + pct(s.banRate) + " of recorded games"] };
   }
 
+  // COMFORT HEROES: + for your own picks, − in your own ban suggestions
+  function bonusComfort(hero, ctx) {
+    const stars = MLBB.myComfort ? MLBB.myComfort.get(hero.id) : 0;
+    if (!stars) return null;
+    const pts = R.BONUS.comfort[stars] || 0;
+    const label = MLBB.myComfort.starsText(stars);
+    if (ctx.forBan) {
+      if (!ctx.banningIsMine) return null;
+      return { points: -pts, max: R.BONUS.comfort[3], reasons: ["– Your comfort hero (" + label + ") — better to pick it than ban it"] };
+    }
+    if (!ctx.isMine) return null;
+    return { points: pts, max: R.BONUS.comfort[3], reasons: ["+ Your comfort hero (" + label + ") — you play it well"] };
+  }
+
   // MY TIER LIST: the player's own tiers
   function bonusMyTier(hero) {
     const tier = MLBB.myTiers ? MLBB.myTiers.get(hero.id) : null;
@@ -371,7 +385,11 @@ window.MLBB = window.MLBB || {};
 
   // Build everything the scoring parts need to know about the draft, once.
   // forBan = true when scoring from the enemy's side for ban suggestions
-  function buildContext(draft, team, forBan) {
+  // options.advise: "auto" | "blue" | "red" — which team is the player's own
+  // (for comfort heroes). "auto" = the team being advised is the player's.
+  function buildContext(draft, team, forBan, options) {
+    const advise = (options && options.advise) || "auto";
+    const other = team === "blue" ? "red" : "blue";
     const enemyTeam = team === "blue" ? "red" : "blue";
     const mine = E.getTeam(draft, team).picks;
     const theirs = E.getTeam(draft, enemyTeam).picks;
@@ -379,6 +397,10 @@ window.MLBB = window.MLBB || {};
     return {
       team: team,
       forBan: !!forBan,
+      // Picks: is this the player's team?  Bans (scored from the enemy's side):
+      // is the team that BANS the player's team?
+      isMine: advise === "auto" || advise === team,
+      banningIsMine: advise === "auto" || advise === other,
       allies: mine.map(withHero),
       enemies: theirs.map(withHero),
       openLanes: E.openLanes(draft, team),
@@ -417,7 +439,8 @@ window.MLBB = window.MLBB || {};
 
     // Bonuses (marked so the UI can show them separately)
     [["combo", "Combo bonus", bonusCombo], ["steal", "Steal-pick bonus", bonusSteal],
-      ["banPriority", "Ban priority", bonusBanPriority], ["myTier", "My tier list", bonusMyTier]]
+      ["banPriority", "Ban priority", bonusBanPriority], ["myTier", "My tier list", bonusMyTier],
+      ["comfort", "Comfort hero", bonusComfort]]
       .forEach(function (b) {
         const r = b[2](hero, ctx);
         if (r) parts.push(Object.assign({ key: b[0], label: b[1], bonus: true }, r));
@@ -438,16 +461,16 @@ window.MLBB = window.MLBB || {};
   }
 
   // Score all available heroes for a team, best first
-  function recommendPicks(draft, team) {
-    return scoreAll(buildContext(draft, team, false), draft);
+  function recommendPicks(draft, team, options) {
+    return scoreAll(buildContext(draft, team, false, options), draft);
   }
 
   /* Ban suggestions for `team` = the heroes that would score highest
      for the OPPONENT (including the opponent's own winning combos).
      Banning them removes the enemy's best options.                     */
-  function recommendBans(draft, team) {
+  function recommendBans(draft, team, options) {
     const enemy = team === "blue" ? "red" : "blue";
-    return scoreAll(buildContext(draft, enemy, true), draft);
+    return scoreAll(buildContext(draft, enemy, true, options), draft);
   }
 
   MLBB.recommender = {

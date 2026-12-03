@@ -70,6 +70,7 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 | Steal pick | 0 to +6 | hero completes a recorded winning combo for the enemy — take it first |
 | Ban priority | 0 to +10 | ban suggestions only: how often the hero is banned in recorded games |
 | My tier list | −2 to +6 | your own S/A/B/C/D tiers (META Tier List tab) |
+| Comfort hero | +3 / +6 / +10 | heroes you play well (★ / ★★ / ★★★), your team's picks only; same amount taken off in your ban suggestions |
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
 

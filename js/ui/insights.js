@@ -44,7 +44,25 @@
     if (lane && lane.points === 0) tags.push({ text: "Lane taken", good: false });
     const mine = part("myTier");
     if (mine) tags.push({ text: "Your tier " + MLBB.myTiers.get(r.heroId), good: mine.points >= 0 });
+    // Comfort first: it's the player's own choice, so always show it
+    const comfort = part("comfort");
+    if (comfort) tags.unshift(comfort.points > 0
+      ? { text: "Your comfort " + MLBB.myComfort.starsText(MLBB.myComfort.get(r.heroId)), good: true }
+      : { text: "Your hero — don't ban", good: false });
     return tags.slice(0, 3);
+  }
+
+  // Clickable stars: how comfortable the player is with this hero
+  function comfortPicker(heroId) {
+    const cur = MLBB.myComfort ? MLBB.myComfort.get(heroId) : 0;
+    const labels = { 1: "Can play", 2: "Comfortable", 3: "Main hero" };
+    let stars = "";
+    for (let i = 1; i <= 3; i++) {
+      stars += '<button class="star' + (i <= cur ? " on" : "") + '" data-comfort="' + i + '" title="' + labels[i] + '">★</button>';
+    }
+    return '<div class="comfort-pick"><span class="small">Your comfort:</span>' + stars +
+      '<span class="small muted">' + (cur ? labels[cur] + " (+" + MLBB.rules.BONUS.comfort[cur] + " to your picks)" : "tap a star") + "</span>" +
+      (cur ? '<button class="star-clear" data-comfort="0" title="Not a comfort hero">✕</button>' : "") + "</div>";
   }
   function tagHtml(tags) {
     return tags.map(function (t) { return '<span class="mini-tag ' + (t.good ? "good" : "bad") + '">' + t.text + "</span>"; }).join("");
@@ -167,6 +185,7 @@
         "</div>" +
         (s ? '<p class="small hd-rates">Picked <b>' + pct(s.pickRate) + "</b> · Banned <b>" + pct(s.banRate) + "</b> · Wins <b>" + pct(s.winRate) + "</b>" +
           (s.patchChange ? ' · <span class="c-' + s.patchChange.type + '">' + s.patchChange.type + " in patch " + s.patchChange.patch + "</span>" : "") + "</p>" : "") +
+        comfortPicker(h.id) +
         "</div>" +
       "</div>";
 

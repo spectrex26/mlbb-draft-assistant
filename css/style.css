@@ -780,3 +780,14 @@ body {
 .modal-actions .btn { justify-content: center; padding: 12px; font-size: 15px; }
 .real-check span { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
 .real-check input { width: 18px; height: 18px; }
+
+/* ---- Comfort hero stars ---- */
+.comfort-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.comfort-pick .star {
+  background: none; border: none; cursor: pointer; font-size: 24px; line-height: 1; padding: 0 1px;
+  color: rgba(240, 201, 106, .25); transition: transform .1s;
+}
+.comfort-pick .star.on { color: var(--gold); text-shadow: 0 0 10px rgba(240, 201, 106, .7); }
+.comfort-pick .star:hover { transform: scale(1.15); }
+.star-clear { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); cursor: pointer; padding: 1px 6px; }
+.tier-edit.comfort-1 { border-left-color: #8fb8ff; } .tier-edit.comfort-2 { border-left-color: #f7d046; } .tier-edit.comfort-3 { border-left-color: #ff9f43; }

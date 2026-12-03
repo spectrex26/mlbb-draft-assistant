@@ -159,8 +159,8 @@
     // Scores for the advised team (used by grid badges, recommendations, details)
     const target = adviceTarget();
     let results = [];
-    if (target.kind === "ban") results = REC.recommendBans(draft, target.team);
-    else if (target.kind === "pick") results = REC.recommendPicks(draft, target.team);
+    if (target.kind === "ban") results = REC.recommendBans(draft, target.team, { advise: state.advise });
+    else if (target.kind === "pick") results = REC.recommendPicks(draft, target.team, { advise: state.advise });
     const scoreMap = {};
     results.forEach(function (r) { scoreMap[r.heroId] = r; });
 
@@ -186,7 +186,7 @@
     let selectedResult = selected ? scoreMap[selected.id] : null;
     if (selected && !selectedResult && target.kind !== "done") {
       const forTeam = target.kind === "ban" ? (target.team === "blue" ? "red" : "blue") : target.team;
-      const ctx = REC.buildContext(draft, forTeam, target.kind === "ban");
+      const ctx = REC.buildContext(draft, forTeam, target.kind === "ban", { advise: state.advise });
       if (ctx.openLanes.length) selectedResult = REC.scoreHero(selected.id, ctx);
     }
     MLBB.insights.renderSelected($("selectedCard"), {
@@ -337,6 +337,14 @@
 
     // Hero chips in the details card open that hero
     $("selectedCard").addEventListener("click", function (e) {
+      // Comfort stars (0 = remove)
+      const star = e.target.closest("[data-comfort]");
+      if (star && state.selectedHeroId) {
+        const n = Number(star.dataset.comfort);
+        MLBB.myComfort.set(state.selectedHeroId, n === MLBB.myComfort.get(state.selectedHeroId) ? 0 : n);
+        render();
+        return;
+      }
       const chip = e.target.closest(".pattern-chip[data-hero]");
       if (chip) { state.selectedHeroId = Number(chip.dataset.hero); render(); }
     });
@@ -406,6 +414,11 @@
     });
     $("tabBody").addEventListener("change", function (e) {
       // My Tier List: one hero's tier, or the role filter
+      if (e.target.classList.contains("my-comfort-select")) {
+        MLBB.myComfort.set(Number(e.target.dataset.hero), Number(e.target.value));
+        render();
+        return;
+      }
       if (e.target.classList.contains("my-tier-select")) {
         MLBB.myTiers.set(Number(e.target.dataset.hero), e.target.value);
         render();

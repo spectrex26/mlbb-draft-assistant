@@ -45,6 +45,23 @@
     }).join("") + "</div>";
   }
 
+  // Comfort stars for every hero (filtered by the same role filter); comfort heroes first
+  function comfortEditor(filterRole) {
+    const mine = MLBB.myComfort.load();
+    const heroes = MLBB.heroes
+      .filter(function (h) { return !filterRole || h.roles.indexOf(filterRole) !== -1; })
+      .slice().sort(function (a, b) { return (Number(mine[b.id]) || 0) - (Number(mine[a.id]) || 0) || a.name.localeCompare(b.name); });
+    const opts = [["0", "–"], ["1", "★"], ["2", "★★"], ["3", "★★★"]];
+    return '<div class="tier-editor">' + heroes.map(function (h) {
+      const cur = String(Number(mine[h.id]) || 0);
+      return '<label class="tier-edit' + (cur !== "0" ? " has-tier comfort-" + cur : "") + '">' + ui.avatar(h, "sm") +
+        "<span>" + h.name + "</span>" +
+        '<select class="my-comfort-select" data-hero="' + h.id + '">' +
+        opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
+        "</select></label>";
+    }).join("") + "</div>";
+  }
+
   function renderMetaTab(container, groupBy, tierFilter) {
     const PA = MLBB.proAnalysis;
     if (!PA || !PA.hasData()) {
@@ -114,7 +131,15 @@
         '<button class="btn btn-small" id="copyTiersBtn">Start from the tiers above</button>' +
         '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear my tiers</button>' +
       "</div>" +
-      tierEditor(tierFilter);
+      tierEditor(tierFilter) +
+
+      // ---- 4. My comfort heroes ----
+      "<h4>MY COMFORT HEROES</h4>" +
+      '<p class="small muted">Heroes you play well. A hero you master often beats a META hero you rarely play. ' +
+        "Your picks get: ★ +" + MLBB.rules.BONUS.comfort[1] + ", ★★ +" + MLBB.rules.BONUS.comfort[2] + ", ★★★ +" + MLBB.rules.BONUS.comfort[3] +
+        ". In your ban suggestions they go <b>down</b> by the same amount (don't ban your own hero). " +
+        "“Your team” is the team chosen in <b>For:</b> above the suggestions. You have <b>" + MLBB.myComfort.count() + "</b> comfort heroes.</p>" +
+      comfortEditor(tierFilter);
   }
 
   MLBB.metaPanel = { renderMetaTab: renderMetaTab };

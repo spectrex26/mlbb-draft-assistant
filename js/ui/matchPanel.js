@@ -127,6 +127,9 @@
       "<tr><td>Ban priority</td><td>0 to +" + B.banPriority + "</td><td>Ban suggestions only: how often the hero is banned in recorded games.</td></tr>" +
       "<tr><td>My tier list</td><td>" + B.myTier.D + " to +" + B.myTier.S + "</td><td>Your own tiers in the META Tier List tab: S +" + B.myTier.S + ", A +" + B.myTier.A +
         ", B +" + B.myTier.B + ", C 0, D " + B.myTier.D + ".</td></tr>" +
+      "<tr><td>Comfort hero</td><td>+" + B.comfort[1] + " to +" + B.comfort[3] + "</td><td>Heroes you play well (★ +" + B.comfort[1] + ", ★★ +" + B.comfort[2] +
+        ", ★★★ +" + B.comfort[3] + ") — added to <b>your</b> team's picks only. In your ban suggestions they go down by the same amount. " +
+        "Set them with the stars in Hero Details or in the META Tier List tab.</td></tr>" +
       "</tbody></table>" +
       '<p class="small muted">Combos need at least ' + PS.MIN_PAIR_GAMES + " games (pairs) or " + PS.MIN_TRIO_GAMES + " games (trios). Win rates are smoothed with " +
         PS.PRIOR_GAMES + " imaginary games at 50%. One logged match counts like " + PS.USER_GAME_WEIGHT + " pro games.</p>" +
