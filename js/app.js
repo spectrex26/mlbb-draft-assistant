@@ -134,8 +134,18 @@
 
     MLBB.insights.renderRecommendations($("recommendCard"), {
       draft: draft, team: target.team, kind: target.kind, results: results,
-      adviseSetting: state.advise, learnedCount: state.learned ? state.learned.totalMatches : 0
+      adviseSetting: state.advise,
+      stepTeam: step ? step.team : null, stepType: step ? step.type : null
     });
+
+    // Hero lists in the details card only show heroes that are still available
+    // AND fit an open lane of the advised team (no banned/picked heroes, no filled roles)
+    const listLanes = E.openLanes(draft, target.team);
+    function usable(heroId) {
+      if (!E.isHeroAvailable(draft, heroId)) return false;
+      if (!listLanes.length) return true;
+      return MLBB.heroById[heroId].lanes.some(function (l) { return listLanes.indexOf(l) !== -1; });
+    }
 
     // Selected hero: score it even if it's not available (for information)
     const selected = state.selectedHeroId ? MLBB.heroById[state.selectedHeroId] : null;
@@ -155,7 +165,18 @@
       stepTeam: step ? step.team : null,
       stepType: step ? step.type : null,
       proStats: selected && MLBB.proAnalysis.hasData() ? MLBB.proAnalysis.compute().heroes[selected.id] : null,
-      proTier: selected && MLBB.proAnalysis.hasData() ? MLBB.proAnalysis.heroTier(selected.id) : null
+      proTier: selected && MLBB.proAnalysis.hasData() ? MLBB.proAnalysis.heroTier(selected.id) : null,
+      usable: usable,
+      listTeam: target.team
+    });
+
+    MLBB.insights.renderActionBar($("actionBar"), {
+      hero: selected,
+      result: selectedResult,
+      available: selected ? E.isHeroAvailable(draft, selected.id) : false,
+      draftDone: !step,
+      stepTeam: step ? step.team : null,
+      stepType: step ? step.type : null
     });
 
     MLBB.insights.renderAnalysis($("analysisCard"), draft, state.learned);
@@ -231,20 +252,31 @@
     });
 
     // Recommendations: click = select; advise selector
+    // Suggestions: the small Ban/Pick button locks in at once; tapping the card selects it
     $("recommendCard").addEventListener("click", function (e) {
+      const quick = e.target.closest("[data-lock]");
+      if (quick) { lockIn(Number(quick.dataset.lock)); return; }
       const item = e.target.closest("[data-hero]");
       if (!item) return;
       state.selectedHeroId = Number(item.dataset.hero);
       render();
-      if (window.innerWidth < 900) $("selectedCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("recommendCard").addEventListener("dblclick", function (e) {
+      const item = e.target.closest(".sug-card[data-hero]");
+      if (item && !e.target.closest("[data-lock]")) lockIn(Number(item.dataset.hero));
+    });
+
+    // Action bar at the bottom: lock in, or clear the selection
+    $("actionBar").addEventListener("click", function (e) {
+      if (e.target.id === "lockBtn") { lockIn(Number(e.target.dataset.hero)); return; }
+      if (e.target.id === "clearSelBtn") { state.selectedHeroId = null; render(); }
     });
     $("recommendCard").addEventListener("change", function (e) {
       if (e.target.id === "adviseSelect") { state.advise = e.target.value; save(); render(); }
     });
 
-    // Lock-in button in the hero details card
+    // Hero chips in the details card open that hero
     $("selectedCard").addEventListener("click", function (e) {
-      if (e.target.id === "lockBtn") { lockIn(Number(e.target.dataset.hero)); return; }
       const chip = e.target.closest(".pattern-chip[data-hero]");
       if (chip) { state.selectedHeroId = Number(chip.dataset.hero); render(); }
     });

@@ -44,32 +44,35 @@
     <aside class="team-panel team-blue" id="bluePanel"></aside>
 
     <section class="center-panel">
-      <div class="filters" id="filters">
-        <input type="search" id="searchInput" placeholder="Search hero…" autocomplete="off">
-        <select id="laneFilter"><option value="">All lanes</option></select>
-        <select id="roleFilter"><option value="">All roles</option></select>
-        <select id="damageFilter">
-          <option value="">All damage</option>
-          <option>Physical</option><option>Magic</option><option>Mixed</option>
-        </select>
-        <select id="styleFilter"><option value="">All playstyles</option></select>
-        <select id="sortSelect" title="Sort heroes">
-          <option value="name">Sort: A–Z</option>
-          <option value="score">Sort: Score</option>
-        </select>
+      <!-- Suggested heroes (top 8) — always visible next to the hero pool -->
+      <div id="recommendCard" class="suggest-box"></div>
+
+      <!-- Hero pool -->
+      <div class="pool-head">
+        <h3>HERO POOL</h3>
+        <div class="filters" id="filters">
+          <input type="search" id="searchInput" placeholder="Search hero…" autocomplete="off">
+          <select id="laneFilter"><option value="">All lanes</option></select>
+          <select id="roleFilter"><option value="">All roles</option></select>
+          <select id="damageFilter">
+            <option value="">All damage</option>
+            <option>Physical</option><option>Magic</option><option>Mixed</option>
+          </select>
+          <select id="styleFilter"><option value="">All playstyles</option></select>
+          <select id="sortSelect" title="Sort heroes">
+            <option value="name">Sort: A–Z</option>
+            <option value="score">Sort: Score</option>
+          </select>
+        </div>
       </div>
       <div class="hero-grid" id="heroGrid"></div>
-      <p class="hint">Tip: tap a hero to see details, double-click (or press “Lock in”) to ban/pick.</p>
     </section>
 
     <aside class="team-panel team-red" id="redPanel"></aside>
   </main>
 
-  <!-- ============ RECOMMENDATIONS + SELECTED HERO ============ -->
-  <section class="insights">
-    <div class="card" id="recommendCard"></div>
-    <div class="card" id="selectedCard"></div>
-  </section>
+  <!-- ============ SELECTED HERO ============ -->
+  <section class="card" id="selectedCard"></section>
 
   <!-- ============ TEAM ANALYSIS ============ -->
   <section class="card" id="analysisCard"></section>
@@ -94,6 +97,9 @@
   </footer>
 
   <div class="toast" id="toast" role="status"></div>
+
+  <!-- ============ ACTION BAR: always at the bottom, ban/pick in one tap ============ -->
+  <div class="action-bar" id="actionBar"></div>
 
   <!-- Scripts: data first, then logic, then UI, then the app -->
   <script src="js/data/heroes.js"></script>

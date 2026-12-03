@@ -16,134 +16,178 @@
 
   function other(team) { return team === "blue" ? "red" : "blue"; }
 
-  /* ---------- Recommendations ----------
-     info = { draft, team, kind: "pick"|"ban"|"done", results, adviseSetting, learnedCount } */
+  function pct(v) { return Math.round(v * 100) + "%"; }
+
+  /* Turn a score result into 1-3 short, plain tags (instead of long reasons).
+     Each tag: { text, good: true/false }                                   */
+  function shortTags(r, kind) {
+    const tags = [];
+    function part(key) { return r.parts.find(function (p) { return p.key === key; }); }
+    const meta = part("meta");
+    if (meta && MLBB.proAnalysis.hasData()) {
+      const tier = MLBB.proAnalysis.heroTier(r.heroId);
+      if (tier === "S" || tier === "A") tags.push({ text: "META " + tier, good: true });
+    }
+    const ban = part("banPriority");
+    if (ban && ban.points >= 5) tags.push({ text: "Often banned", good: true });
+    const combo = part("combo");
+    if (combo && combo.points >= 3) tags.push({ text: kind === "ban" ? "Enemy combo" : "Good combo", good: true });
+    if (combo && combo.points < 0) tags.push({ text: "Weak combo", good: false });
+    const steal = part("steal");
+    if (steal && steal.points >= 2) tags.push({ text: "Steal from enemy", good: true });
+    const vs = part("statsMatchup");
+    if (vs && vs.points >= vs.max * 0.7) tags.push({ text: "Beats enemy picks", good: true });
+    if (vs && vs.points <= vs.max * 0.3) tags.push({ text: "Struggles vs enemy", good: false });
+    const counter = part("counter");
+    if (counter && counter.points >= counter.max * 0.75) tags.push({ text: "Counters enemy", good: true });
+    const lane = part("lane");
+    if (lane && lane.points === 0) tags.push({ text: "Lane taken", good: false });
+    const mine = part("myTier");
+    if (mine) tags.push({ text: "Your tier " + MLBB.myTiers.get(r.heroId), good: mine.points >= 0 });
+    return tags.slice(0, 3);
+  }
+  function tagHtml(tags) {
+    return tags.map(function (t) { return '<span class="mini-tag ' + (t.good ? "good" : "bad") + '">' + t.text + "</span>"; }).join("");
+  }
+
+  /* ---------- Suggestions (shown above the hero pool) ----------
+     info = { team, kind: "pick"|"ban"|"done", results, adviseSetting, stepTeam, stepType } */
   function renderRecommendations(container, info) {
     const adviseSelect =
       '<select id="adviseSelect" title="Which team should I advise?">' +
-      '<option value="auto"' + (info.adviseSetting === "auto" ? " selected" : "") + ">Advise: team on turn</option>" +
-      '<option value="blue"' + (info.adviseSetting === "blue" ? " selected" : "") + ">Advise: always Blue</option>" +
-      '<option value="red"' + (info.adviseSetting === "red" ? " selected" : "") + ">Advise: always Red</option>" +
+      '<option value="auto"' + (info.adviseSetting === "auto" ? " selected" : "") + ">For: team on turn</option>" +
+      '<option value="blue"' + (info.adviseSetting === "blue" ? " selected" : "") + ">For: always Blue</option>" +
+      '<option value="red"' + (info.adviseSetting === "red" ? " selected" : "") + ">For: always Red</option>" +
       "</select>";
 
-    let title, sub;
-    if (info.kind === "ban") {
-      title = "BAN SUGGESTIONS · " + TEAM[info.team];
-      sub = "The strongest heroes for " + TEAM[other(info.team)] + " right now — ban them to take them away.";
-    } else if (info.kind === "pick") {
-      title = "RECOMMENDED PICKS · " + TEAM[info.team];
-      sub = "Best available heroes for " + TEAM[info.team] + "'s open lanes.";
-    } else {
-      title = "DRAFT COMPLETE";
-      sub = "No more picks. See the team analysis below and log the match result afterwards.";
-    }
+    let title;
+    if (info.kind === "ban") title = "SUGGESTED BANS · " + TEAM[info.team];
+    else if (info.kind === "pick") title = "SUGGESTED PICKS · " + TEAM[info.team];
+    else title = "DRAFT COMPLETE";
 
-    const list = (info.results || []).slice(0, 8).map(function (r, i) {
-      const firstReason = r.parts
-        .filter(function (p) { return p.key !== "lane"; })
-        .sort(function (a, b) { return (b.points / b.max) - (a.points / a.max); })[0];
-      const reason = firstReason ? firstReason.reasons[0].replace(/^[+–] /, "") : "";
-      return '<button class="rec-item" data-hero="' + r.heroId + '">' +
-        '<span class="rec-rank">' + (i + 1) + "</span>" +
-        ui.avatar(r.hero, "sm") +
-        '<span class="rec-text"><b>' + r.hero.name + '</b> <span class="muted">' + (r.lane || "") + "</span>" +
-        '<small>' + ui.escapeHtml(reason) + "</small></span>" +
-        ui.scoreBadge(r) +
-        "</button>";
+    // The quick button only works when the suggestion is for the team on turn
+    const canLock = info.stepTeam && info.stepTeam === info.team;
+    const cards = (info.results || []).slice(0, 8).map(function (r) {
+      return '<div class="sug-card" data-hero="' + r.heroId + '">' +
+        ui.avatar(r.hero, "md") +
+        '<div class="sug-text"><b>' + r.hero.name + "</b>" +
+          '<span class="muted small">' + (info.kind === "ban" ? r.hero.roles[0] : (r.lane || "")) + "</span>" +
+          '<div class="sug-tags">' + tagHtml(shortTags(r, info.kind)) + "</div>" +
+        "</div>" +
+        '<div class="sug-side">' + ui.scoreBadge(r) +
+          (canLock ? '<button class="sug-lock btn-' + info.stepTeam + '" data-lock="' + r.heroId + '">' +
+            (info.stepType === "ban" ? "Ban" : "Pick") + "</button>" : "") +
+        "</div>" +
+      "</div>";
     }).join("");
 
     container.innerHTML =
-      '<div class="card-head"><h3>' + title + '</h3><div class="head-controls">' + adviseSelect + "</div></div>" +
-      '<p class="muted small">' + sub +
-      (info.learnedCount ? " Using " + info.learnedCount + " logged matches." : "") + "</p>" +
-      (list ? '<div class="rec-list">' + list + "</div>" : "") +
-      '<div class="legend"><span><i class="dot dot-green"></i>70+ strong</span><span><i class="dot dot-yellow"></i>50–69 situational</span><span><i class="dot dot-red"></i>&lt;50 weak</span></div>';
+      '<div class="sug-head"><h3>' + title + "</h3>" + adviseSelect + "</div>" +
+      (cards ? '<div class="sug-grid">' + cards + "</div>"
+             : '<p class="muted small">No more picks. See the team analysis below, then log the result after your match.</p>');
   }
 
-  // META statistics + recorded patterns for the hero details card
-  function proLine(s, tier, h) {
-    const pct = function (v) { return Math.round(v * 100) + "%"; };
-    const PA = MLBB.proAnalysis;
-    function chips(list, label) {
-      if (!list.length) return "";
-      return '<div class="small pattern-row"><b>' + label + "</b> " + list.map(function (x) {
-        return '<span class="pattern-chip" data-hero="' + x.heroId + '">' + ui.avatar(MLBB.heroById[x.heroId], "sm") +
-          MLBB.heroById[x.heroId].name + ' <i>' + pct(x.stats.rawRate) + " · " + x.stats.n + "g</i></span>";
-      }).join("") + "</div>";
+  /* ---------- Always-visible action bar (bottom of the screen) ---------- */
+  function renderActionBar(container, info) {
+    const h = info.hero;
+    let html;
+    if (info.draftDone) {
+      html = '<span class="ab-text">Draft complete — check the analysis, then log the result.</span>';
+    } else if (!h) {
+      html = '<span class="ab-text"><b class="c-' + info.stepTeam + '">' + TEAM[info.stepTeam] + " " + info.stepType.toUpperCase() +
+        "</b> · tap a hero or a suggestion</span>";
+    } else {
+      const btn = info.available
+        ? '<button class="btn btn-primary btn-' + info.stepTeam + ' ab-lock" id="lockBtn" data-hero="' + h.id + '">' +
+          (info.stepType === "ban" ? "BAN " : "PICK ") + h.name.toUpperCase() + "</button>"
+        : '<button class="btn" disabled>Already used</button>';
+      html = ui.avatar(h, "sm") +
+        '<span class="ab-text"><b>' + h.name + "</b> " + (info.result ? ui.scoreBadge(info.result) : "") +
+        ' <a href="#selectedCard" class="ab-link">details</a></span>' + btn +
+        '<button class="ab-close" id="clearSelBtn" title="Clear selection">✕</button>';
     }
-    const myTier = MLBB.myTiers ? MLBB.myTiers.get(h.id) : null;
-    return '<div class="pro-line">' +
-      '<span class="tier-badge tier-' + tier + '" title="Tier from recorded games">' + tier + "</span>" +
-      '<span class="small"><b>META ' + s.metaScore + "/100</b> (" + h.roles[0] + ")" +
-      (myTier ? ' · <b>your tier: ' + myTier + "</b>" : "") + "<br>" +
-      "Picked " + pct(s.pickRate) + " · Banned " + pct(s.banRate) + " · Wins " + pct(s.winRate) +
-      " · " + s.rawPicks + " games" +
-      (s.patchChange ? ' · <span class="c-' + s.patchChange.type + '">' + s.patchChange.type + " in " + s.patchChange.patch + "</span>" : "") +
-      "</span></div>" +
-      chips(PA.partners(h.id, 4), "Best partners (win % together):") +
-      chips(PA.answers(h.id, 4), "Enemies answer " + h.name + " with (answer's win %):");
+    container.innerHTML = '<div class="ab-inner">' + html + "</div>";
+  }
+
+  /* ---------- Simple hero lists: Best combo / Strong against / Countered by ----------
+     usable(heroId) = still available AND fits an open lane of the advised team */
+  function heroList(title, hint, list, usable) {
+    const shown = list.filter(function (x) { return usable(x.heroId); }).slice(0, 4);
+    return '<div class="simple-list"><div class="sl-head"><b>' + title + '</b><span class="muted small">' + hint + "</span></div>" +
+      (shown.length ? shown.map(function (x) {
+        return '<span class="pattern-chip" data-hero="' + x.heroId + '">' + ui.avatar(MLBB.heroById[x.heroId], "sm") +
+          MLBB.heroById[x.heroId].name + " <i>" + pct(x.stats.rawRate) + "</i></span>";
+      }).join("") : '<span class="muted small">No available hero with enough games</span>') + "</div>";
   }
 
   /* ---------- Selected hero card ----------
-     info = { hero, result, kind, team, available, draftDone }           */
+     info = { hero, result, kind, team, proStats, proTier, usable }      */
   function renderSelected(container, info) {
     const h = info.hero;
     if (!h) {
       container.innerHTML = '<div class="card-head"><h3>HERO DETAILS</h3></div>' +
-        '<p class="muted">Tap any hero (or a recommendation) to see its details and exactly why it got its score.</p>';
+        '<p class="muted">Tap any hero to see its details here.</p>';
       return;
     }
+    const PA = MLBB.proAnalysis;
+    const s = info.proStats;
+    const myTier = MLBB.myTiers ? MLBB.myTiers.get(h.id) : null;
 
-    const stats = MLBB.STAT_NAMES.map(function (s) {
-      return '<div class="stat-row"><span>' + STAT_LABELS[s] + '</span><div class="bar"><i style="width:' +
-        (h.stats[s] / 3 * 100) + '%"></i></div><b>' + h.stats[s] + "</b></div>";
-    }).join("");
+    // 1. Who is this hero (short)
+    const head =
+      '<div class="hd-head">' + ui.avatar(h, "xl") +
+        "<div><h4>" + h.name + (info.proTier ? ' <span class="tier-badge tier-' + info.proTier + '" title="META tier">' + info.proTier + "</span>" : "") + "</h4>" +
+        '<div class="tags">' +
+          h.roles.map(function (r) { return '<span class="tag">' + r + "</span>"; }).join("") +
+          '<span class="tag">' + h.lanes.join(" / ") + "</span>" +
+          '<span class="tag tag-' + h.damage.toLowerCase() + '">' + h.damage + "</span>" +
+          (myTier ? '<span class="tag">Your tier: ' + myTier + "</span>" : "") +
+        "</div>" +
+        (s ? '<p class="small hd-rates">Picked <b>' + pct(s.pickRate) + "</b> · Banned <b>" + pct(s.banRate) + "</b> · Wins <b>" + pct(s.winRate) + "</b>" +
+          (s.patchChange ? ' · <span class="c-' + s.patchChange.type + '">' + s.patchChange.type + " in patch " + s.patchChange.patch + "</span>" : "") + "</p>" : "") +
+        "</div>" +
+      "</div>";
 
+    // 2. Simple lists from recorded games
+    const lists = s ? '<div class="simple-lists">' +
+      heroList("Best combo", "win % together", PA.partners(h.id, 60), info.usable) +
+      heroList("Strong against", h.name + "'s win %", PA.strongAgainst(h.id, 60), info.usable) +
+      heroList("Countered by", "their win % vs " + h.name, PA.counteredBy(h.id, 60), info.usable) +
+      '<p class="muted small">Only heroes still available for ' + TEAM[info.listTeam] + "'s open lanes.</p>" +
+      "</div>" : "";
+
+    // 3. Score: number + short tags, full breakdown folded away
     let scoreHtml = "";
     if (info.result) {
       const r = info.result;
-      const forText = info.kind === "ban"
-        ? "Threat score if " + TEAM[other(info.team)] + " picks it"
-        : "Score for " + TEAM[info.team];
+      const forText = info.kind === "ban" ? "How strong it is for " + TEAM[other(info.team)] : "Score for " + TEAM[info.team];
       scoreHtml =
-        '<div class="score-head">' + ui.scoreBadge(r) + '<div><b>' + COLOR_TEXT[r.color] + "</b>" +
-        '<span class="muted small">' + forText + (r.lane ? " · would play " + r.lane : "") + "</span></div></div>" +
-        '<div class="breakdown">' + r.parts.map(function (p) {
-          const pct = p.max ? Math.max(0, Math.min(100, (Math.abs(p.points) / p.max) * 100)) : 0;
+        '<div class="score-head">' + ui.scoreBadge(r) + "<div><b>" + COLOR_TEXT[r.color] + "</b>" +
+        '<span class="muted small">' + forText + (r.lane ? " · would play " + r.lane : "") + "</span>" +
+        '<div class="sug-tags">' + tagHtml(shortTags(r, info.kind)) + "</div></div></div>" +
+        '<details class="fold"><summary>Why this score? (full breakdown)</summary><div class="breakdown">' + r.parts.map(function (p) {
+          const w = p.max ? Math.max(0, Math.min(100, (Math.abs(p.points) / p.max) * 100)) : 0;
           const sign = p.bonus && p.points > 0 ? "+" : "";
           return '<div class="part' + (p.bonus ? " part-bonus" : "") + '">' +
             '<div class="part-head"><span>' + p.label + "</span><b>" + sign + p.points + " / " + p.max + "</b></div>" +
-            '<div class="bar"><i class="' + (p.points < 0 ? "neg" : "") + '" style="width:' + pct + '%"></i></div>' +
+            '<div class="bar"><i class="' + (p.points < 0 ? "neg" : "") + '" style="width:' + w + '%"></i></div>' +
             "<ul>" + p.reasons.map(function (t) { return "<li>" + ui.escapeHtml(t) + "</li>"; }).join("") + "</ul>" +
             "</div>";
-        }).join("") + "</div>";
+        }).join("") + "</div></details>";
     }
 
-    let lockBtn = "";
-    if (info.draftDone) lockBtn = '<button class="btn" disabled>Draft complete</button>';
-    else if (!info.available) lockBtn = '<button class="btn" disabled>Already banned / picked</button>';
-    else lockBtn = '<button class="btn btn-primary btn-' + info.stepTeam + '" id="lockBtn" data-hero="' + h.id + '">' +
-      (info.stepType === "ban" ? "BAN " : "PICK ") + h.name.toUpperCase() + " · " + TEAM[info.stepTeam] + "</button>";
+    // 4. Ratings folded away
+    const stats = MLBB.STAT_NAMES.map(function (st) {
+      return '<div class="stat-row"><span>' + STAT_LABELS[st] + '</span><div class="bar"><i style="width:' +
+        (h.stats[st] / 3 * 100) + '%"></i></div><b>' + h.stats[st] + "</b></div>";
+    }).join("");
+    const more = '<details class="fold"><summary>Hero ratings & info</summary><div class="hd-more">' +
+      '<p class="small"><b>Playstyle:</b> ' + h.playstyles.join(", ") + " · <b>Power spike:</b> " + h.spike + " game · <b>Speciality:</b> " +
+      h.specialities.join(", ") + (h.traits.length ? " · <b>Traits:</b> " + h.traits.join(", ") : "") + "</p>" +
+      (h.verify ? '<p class="warn-text small">New hero — ratings are early estimates.</p>' : "") +
+      '<div class="hero-stats">' + stats + "</div></div></details>";
 
-    container.innerHTML =
-      '<div class="card-head"><h3>HERO DETAILS</h3>' + lockBtn + "</div>" +
-      '<div class="hero-detail">' +
-        '<div class="hero-id">' + ui.avatar(h, "xl") +
-          "<div><h4>" + h.name + "</h4>" +
-          '<div class="tags">' +
-            h.roles.map(function (r) { return '<span class="tag">' + r + "</span>"; }).join("") +
-            '<span class="tag tag-' + h.damage.toLowerCase() + '">' + h.damage + "</span>" +
-            '<span class="tag">' + h.spike + " game</span>" +
-          "</div>" +
-          '<p class="small"><b>Lanes:</b> ' + h.lanes.join(", ") + "<br><b>Playstyle:</b> " + h.playstyles.join(", ") +
-          "<br><b>Speciality:</b> " + h.specialities.join(", ") +
-          (h.traits.length ? "<br><b>Traits:</b> " + h.traits.join(", ") : "") + "</p>" +
-          (h.verify ? '<p class="warn-text small">New hero — data checked on the official site, ratings are early estimates.</p>' : "") +
-          (info.proStats ? proLine(info.proStats, info.proTier, h) : "") +
-          "</div>" +
-        "</div>" +
-        '<div class="hero-stats">' + stats + "</div>" +
-      "</div>" + scoreHtml;
+    container.innerHTML = '<div class="card-head"><h3>HERO DETAILS</h3></div>' + head + scoreHtml + lists + more;
   }
 
   /* ---------- Team analysis ---------- */
@@ -210,6 +254,7 @@
   MLBB.insights = {
     renderRecommendations: renderRecommendations,
     renderSelected: renderSelected,
+    renderActionBar: renderActionBar,
     renderAnalysis: renderAnalysis
   };
 })();

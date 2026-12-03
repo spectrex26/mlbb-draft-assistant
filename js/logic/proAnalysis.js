@@ -283,7 +283,7 @@ window.MLBB = window.MLBB || {};
     return MLBB.heroes.filter(function (h) { return h.id !== heroId; })
       .map(function (h) { return { heroId: h.id, stats: pair(heroId, h.id) }; })
       .filter(function (x) { return x.stats; })
-      .sort(function (a, b) { return b.stats.rate - a.stats.rate; })
+      .sort(function (a, b) { return b.stats.rawRate - a.stats.rawRate || b.stats.n - a.stats.n; }) // order = the % shown
       .slice(0, limit);
   }
   /* answers(X): heroes picked AGAINST X, most common first, with how often
@@ -293,6 +293,24 @@ window.MLBB = window.MLBB || {};
       .map(function (h) { return { heroId: h.id, stats: vs(h.id, heroId) }; })
       .filter(function (x) { return x.stats; })
       .sort(function (a, b) { return b.stats.n - a.stats.n; })
+      .slice(0, limit);
+  }
+
+  // Heroes that `heroId` usually BEATS (its win % against them > 50%), best first
+  function strongAgainst(heroId, limit) {
+    return MLBB.heroes.filter(function (h) { return h.id !== heroId; })
+      .map(function (h) { return { heroId: h.id, stats: vs(heroId, h.id) }; })
+      .filter(function (x) { return x.stats && x.stats.rate > 0.5; })
+      .sort(function (a, b) { return b.stats.rawRate - a.stats.rawRate || b.stats.n - a.stats.n; }) // order = the % shown
+      .slice(0, limit);
+  }
+
+  // Heroes that usually BEAT `heroId` (their win % against it > 50%), best first
+  function counteredBy(heroId, limit) {
+    return MLBB.heroes.filter(function (h) { return h.id !== heroId; })
+      .map(function (h) { return { heroId: h.id, stats: vs(h.id, heroId) }; })
+      .filter(function (x) { return x.stats && x.stats.rate > 0.5; })
+      .sort(function (a, b) { return b.stats.rawRate - a.stats.rawRate || b.stats.n - a.stats.n; }) // order = the % shown
       .slice(0, limit);
   }
 
@@ -311,6 +329,8 @@ window.MLBB = window.MLBB || {};
     combosWith: combosWith,
     topCombos: topCombos,
     partners: partners,
-    answers: answers
+    answers: answers,
+    strongAgainst: strongAgainst,
+    counteredBy: counteredBy
   };
 })();

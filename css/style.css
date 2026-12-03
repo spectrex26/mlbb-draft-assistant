@@ -211,7 +211,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); out
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
   gap: 8px;
-  max-height: 560px;
+  max-height: 290px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -464,9 +464,133 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); out
   .pick-info strong { font-size: 13px; }
   .pick-info .muted { display: none; }
   .team-tags { display: none; }
-  .hero-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); max-height: 420px; gap: 6px; }
+  .hero-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); max-height: 230px; gap: 5px; }
   .avatar-md { width: 42px; height: 42px; font-size: 16px; }
   .filters select { flex: 1 1 45%; }
   .match-row { grid-template-columns: 1fr auto; }
   .match-row .win-badge { grid-column: 1 / -1; }
+}
+
+/* =====================================================================
+   SIMPLER LAYOUT (suggestions above a compact hero pool, action bar)
+   ===================================================================== */
+body { padding-bottom: 84px; }                 /* room for the action bar */
+
+/* ---- Suggested heroes ---- */
+.suggest-box { margin-bottom: 12px; }
+.sug-head, .pool-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sug-head h3, .pool-head h3 { font-size: 17px; color: var(--gold); }
+.sug-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sug-card {
+  display: flex; align-items: center; gap: 8px; padding: 6px; min-width: 0;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+.sug-card:hover { border-color: var(--gold); }
+.sug-card .avatar-md { width: 44px; height: 44px; font-size: 16px; }
+.sug-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sug-text b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sug-side { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sug-side .score { font-size: 14px; min-width: 30px; padding: 2px 5px; }
+.sug-lock {
+  border: none; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer; color: #fff;
+}
+.sug-lock.btn-blue { background: var(--blue); }
+.sug-lock.btn-red { background: var(--red); }
+.sug-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.mini-tag { font-size: 10px; padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
+.mini-tag.good { background: rgba(46, 212, 122, .15); color: var(--green); }
+.mini-tag.bad { background: rgba(255, 92, 92, .15); color: var(--bad); }
+
+/* ---- Compact hero pool ---- */
+.pool-head .filters { margin-bottom: 0; flex: 1; justify-content: flex-end; }
+.pool-head .filters select, .pool-head .filters input { padding: 5px 8px; font-size: 13px; }
+.hero-grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.hero-tile { padding: 6px 3px 4px; gap: 3px; }
+.hero-tile .avatar-md { width: 44px; height: 44px; font-size: 16px; }
+
+/* ---- Action bar (fixed at the bottom of the screen) ---- */
+.action-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: rgba(13, 20, 38, .97); border-top: 1px solid var(--gold);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, .45); padding: 10px 16px;
+}
+.ab-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+.ab-text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ab-text .score { font-size: 14px; padding: 2px 6px; }
+.ab-link { color: var(--muted); font-size: 12px; }
+.ab-lock { padding: 10px 18px; font-size: 16px; }
+.ab-close { background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); padding: 8px 10px; cursor: pointer; }
+.toast { bottom: 90px; }
+
+/* ---- Simpler hero details ---- */
+.hd-head { display: flex; gap: 12px; align-items: flex-start; }
+.hd-head h4 { font-size: 22px; display: flex; align-items: center; gap: 8px; }
+.hd-head .tier-badge { width: 28px; height: 28px; font-size: 17px; }
+.hd-rates { margin: 6px 0 0; }
+.simple-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.simple-lists > p { grid-column: 1 / -1; margin: 0; }
+.simple-list { background: var(--bg-2); border-radius: 8px; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
+.sl-head { width: 100%; display: flex; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.simple-list .pattern-chip { background: var(--panel); }
+.fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.fold summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.fold[open] summary { margin-bottom: 8px; }
+.score-head { border-top: none; padding-top: 0; margin-top: 12px; }
+.score-head .sug-tags { margin-top: 4px; }
+
+@media (max-width: 1100px) {
+  .sug-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .center-panel { order: -1; }                 /* phone: suggestions + pool first */
+  .sug-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simple-lists { grid-template-columns: 1fr; }
+  .pool-head .filters { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  .action-bar { padding: 8px 10px; }
+  .ab-lock { padding: 9px 12px; font-size: 14px; }
+  .ab-link { display: none; }
+  .sug-card { padding: 5px; gap: 6px; }
+  .sug-card .avatar-md { width: 36px; height: 36px; }
+  .sug-tags .mini-tag:nth-child(n+2) { display: none; }   /* phone: one tag per card */
+  .pool-head .filters #damageFilter, .pool-head .filters #styleFilter { display: none; }
+  .hero-tile .avatar-md { width: 38px; height: 38px; font-size: 14px; }
+  .tile-name { font-size: 10px; }
+  .pick-slot { min-height: 42px; }
+  .pick-slot .avatar-lg { width: 32px; height: 32px; }
+  .lane-select { font-size: 11px; padding: 1px 4px; }
+}
+
+/* ---- Phone: fit suggestions + hero pool on the first screen ---- */
+@media (max-width: 560px) {
+  .topbar { padding: 8px 0; gap: 6px; }
+  .brand { width: auto; margin-right: 0; flex: 1; }
+  .brand-mark { width: 30px; height: 30px; font-size: 16px; }
+  .brand h1 { font-size: 16px; }
+  .brand-sub, .mode-note { display: none; }
+  .top-actions .btn { padding: 6px 10px; font-size: 13px; }
+  .mode-tabs { order: 5; width: 100%; }
+  .mode-tabs button { padding: 5px 6px; font-size: 14px; }
+  .mode-options { order: 6; }
+  .turn-banner { margin: 8px 0; padding: 8px 10px; }
+  .turn-text { font-size: 18px; }
+  .turn-sub { display: none; }
+  .pill { width: 10px; height: 10px; }
+  .center-panel { padding: 8px; }
+  .sug-head h3, .pool-head h3 { font-size: 15px; }
+  .sug-head select { padding: 4px 6px; font-size: 12px; }
+  .sug-text .muted { display: none; }
+  .sug-card .avatar-md { width: 32px; height: 32px; }
+  .sug-side { gap: 3px; }
+  .sug-side .score { font-size: 12px; min-width: 26px; padding: 1px 4px; }
+  .sug-lock { padding: 2px 7px; }
+  .suggest-box { margin-bottom: 8px; }
+  .pool-head { margin-bottom: 6px; }
+  .pool-head h3 { display: none; }
+  .pool-head .filters { flex-wrap: nowrap; gap: 4px; }
+  .pool-head .filters input { flex: 1 1 auto; min-width: 0; }
+  .pool-head .filters #sortSelect { display: none; }
+  .pool-head .filters select { flex: 0 1 84px; min-width: 0; max-width: 84px; font-size: 12px; padding: 5px 4px; }
+  .pool-head .filters input { font-size: 12px; }
 }
