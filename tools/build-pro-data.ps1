@@ -61,7 +61,7 @@ function Get-HeroId([string]$code) {
 
 # ---------- 3. Convert every game ----------
 $raw = Get-Content $RawFile -Raw | ConvertFrom-Json
-if (@($raw).Count -lt 1000) { Write-Host "Raw data has only $(@($raw).Count) games - NOT building (previous data kept)" -ForegroundColor Red; exit 1 }
+if (@($raw).Count -lt 300) { Write-Host "Raw data has only $(@($raw).Count) games - NOT building (previous data kept)" -ForegroundColor Red; exit 1 }
 $lines = New-Object System.Collections.Generic.List[string]
 $skipped = 0
 foreach ($g in $raw) {

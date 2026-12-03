@@ -14,24 +14,25 @@
 #  follows those rules - please don't make it faster.
 # =====================================================================
 
-# ---------- 1. Which leagues to collect ----------
-# The script finds the NEWEST seasons of each league by itself, so a new
-# MPL season is picked up automatically. Add a league here to include it.
-#   Prefix  = Liquipedia page name before the season number
-#   Seasons = how many of the newest seasons to collect
-#             (a season that has not started yet simply has no games)
+# ---------- 1. Which tournaments to collect ----------
+# Only the LATEST season of each league. The script finds it by itself, so
+# a new MPL season replaces the old one automatically. If the newest season
+# has no games yet (page made before it starts), the season before is used.
+#   Prefix = Liquipedia page name before the season number
 $Leagues = @(
-  @{ Region = "ID";   Prefix = "MPL/Indonesia/Season ";          Seasons = 3 },
-  @{ Region = "PH";   Prefix = "MPL/Philippines/Season ";        Seasons = 3 },
-  @{ Region = "MY";   Prefix = "MPL/Malaysia/Season ";           Seasons = 3 },
-  @{ Region = "SG";   Prefix = "MPL/Singapore/Season ";          Seasons = 3 },
-  @{ Region = "KH";   Prefix = "MPL/Cambodia/Season ";           Seasons = 3 },
-  @{ Region = "MENA"; Prefix = "MPL/MENA/Season ";               Seasons = 3 },
-  @{ Region = "TR";   Prefix = "MTC Turkiye Championship/Season "; Seasons = 3 }
+  @{ Region = "ID";   Prefix = "MPL/Indonesia/Season " },
+  @{ Region = "PH";   Prefix = "MPL/Philippines/Season " },
+  @{ Region = "MY";   Prefix = "MPL/Malaysia/Season " },
+  @{ Region = "SG";   Prefix = "MPL/Singapore/Season " },
+  @{ Region = "KH";   Prefix = "MPL/Cambodia/Season " },
+  @{ Region = "MENA"; Prefix = "MPL/MENA/Season " },
+  @{ Region = "TR";   Prefix = "MTC Turkiye Championship/Season " }
 )
-# International events: newest M-Series World Championships and MSC years
-$WorldChampionships = 2    # e.g. M7 and M8
-$MscYears = 2              # e.g. MSC/2026 and MSC/2027
+# International: the newest events (M-Series World Championship and MSC
+# together, ordered by start date) that already have games.
+$InternationalEvents = 2
+# Safety: fewer games than this means something went wrong -> don't save
+$MinGames = 300
 
 # ---------- 2. Settings ----------
 $Api       = "https://liquipedia.net/mobilelegends/api.php"
@@ -120,68 +121,76 @@ function Get-Games([string]$text, [string]$region, [string]$tournament, [string]
   return $games
 }
 
-# ---------- 4. Find the newest tournaments ----------
-# Season numbers of a league, read from the list of Liquipedia pages
-function Get-NewestSeasons($league) {
-  $r = Invoke-Api ("action=query&list=allpages&aplimit=500&apprefix=" + [uri]::EscapeDataString($league.Prefix))
-  $nums = @($r.query.allpages.title | ForEach-Object {
-    if ($_ -match ('^' + [regex]::Escape($league.Prefix) + '(\d+)$')) { [int]$matches[1] }
-  } | Sort-Object -Unique)
-  return @($nums | Select-Object -Last $league.Seasons)
-}
-
-# Which of these page titles exist on Liquipedia?
-function Get-ExistingPages([string[]]$titles) {
-  $r = Invoke-Api ("action=query&titles=" + [uri]::EscapeDataString(($titles -join "|")))
-  return @($r.query.pages.PSObject.Properties.Value | Where-Object { -not ($_.PSObject.Properties.Name -contains "missing") } | ForEach-Object { $_.title })
-}
-
-$Tournaments = @()
-foreach ($league in $Leagues) {
-  try {
-    foreach ($n in (Get-NewestSeasons $league)) {
-      $Tournaments += @{ Region = $league.Region; Page = ($league.Prefix + $n) }
-    }
-  } catch { Write-Host "Could not list seasons for $($league.Prefix): $($_.Exception.Message)" -ForegroundColor Red }
-}
-$year = (Get-Date).Year
-$mTitles = 5..20 | ForEach-Object { "M$_ World Championship" }
-$mscTitles = ($year - 2)..($year + 1) | ForEach-Object { "MSC/$_" }
-$existing = Get-ExistingPages ($mTitles + $mscTitles)
-$mPages = @($mTitles | Where-Object { $existing -contains $_ } | Select-Object -Last $WorldChampionships)
-$mscPages = @($mscTitles | Where-Object { $existing -contains $_ } | Select-Object -Last $MscYears)
-foreach ($p in $mPages + $mscPages) { $Tournaments += @{ Region = "INTL"; Page = $p } }
-Write-Host ("Tournaments: " + (($Tournaments | ForEach-Object { $_.Page }) -join ", "))
-
-# ---------- 5. Run ----------
+# ---------- 4. Collect ----------
 $all = @()
 $failedCount = 0
 $seen = @{}
-foreach ($t in $Tournaments) {
-  Write-Host "Collecting $($t.Page) ..."
-  try {
-    $titles = @(Get-TournamentPages $t.Page)
-    $texts = Get-PageTexts $titles
-    $count = 0
-    foreach ($title in $texts.Keys) {
-      foreach ($g in (Get-Games $texts[$title] $t.Region $t.Page $title)) {
-        # The same game can appear on two pages - keep it once
-        $key = "$($g.date)|$($g.team1)|$($g.team2)|$($g.t1h -join ',')|$($g.t2h -join ',')"
-        if ($seen.ContainsKey($key)) { continue }
-        $seen[$key] = $true
-        $all += $g
-        $count++
-      }
+$used = @()
+
+# Download and parse every game of one tournament. Returns how many NEW games it added.
+function Add-Tournament([string]$region, [string]$page) {
+  Write-Host "Collecting $page ..."
+  $titles = @(Get-TournamentPages $page)
+  $texts = Get-PageTexts $titles
+  $count = 0
+  foreach ($title in $texts.Keys) {
+    foreach ($g in (Get-Games $texts[$title] $region $page $title)) {
+      # The same game can appear on two pages - keep it once
+      $key = "$($g.date)|$($g.team1)|$($g.team2)|$($g.t1h -join ',')|$($g.t2h -join ',')"
+      if ($script:seen.ContainsKey($key)) { continue }
+      $script:seen[$key] = $true
+      $script:all += $g
+      $count++
     }
-    Write-Host "   $count games from $($titles.Count) pages"
+  }
+  Write-Host "   $count games from $($titles.Count) pages"
+  return $count
+}
+
+# a) Latest season of every league (season numbers read from Liquipedia's page list)
+foreach ($league in $Leagues) {
+  try {
+    $r = Invoke-Api ("action=query&list=allpages&aplimit=500&apprefix=" + [uri]::EscapeDataString($league.Prefix))
+    $nums = @($r.query.allpages.title | ForEach-Object {
+      if ($_ -match ('^' + [regex]::Escape($league.Prefix) + '(\d+)$')) { [int]$matches[1] }
+    } | Sort-Object -Unique -Descending | Select-Object -First 2)
+    foreach ($n in $nums) {
+      $page = $league.Prefix + $n
+      if ((Add-Tournament $league.Region $page) -gt 0) { $used += $page; break }
+      Write-Host "   (no games yet - trying the season before)"
+    }
   } catch {
     Write-Host "   FAILED: $($_.Exception.Message)" -ForegroundColor Red
     $failedCount++
   }
 }
 
+# b) International: newest events by start date, until $InternationalEvents have games
+try {
+  $year = (Get-Date).Year
+  $candidates = @(5..20 | ForEach-Object { "M$_ World Championship" }) + @(($year - 2)..($year + 1) | ForEach-Object { "MSC/$_" })
+  $texts = Get-PageTexts $candidates            # missing pages are simply not returned
+  $events = foreach ($title in $texts.Keys) {
+    $start = $null
+    if ($texts[$title] -match '\|\s*sdate\s*=\s*(\d{4}-\d{2}-\d{2})') { $start = $matches[1] }
+    elseif ($texts[$title] -match '\|\s*edate\s*=\s*(\d{4}-\d{2}-\d{2})') { $start = $matches[1] }
+    if ($start) { [pscustomobject]@{ Page = $title; Start = $start } }
+  }
+  $taken = 0
+  foreach ($ev in ($events | Sort-Object Start -Descending)) {
+    if ($taken -ge $InternationalEvents) { break }
+    if ($ev.Start -gt (Get-Date).ToString("yyyy-MM-dd")) { continue }   # not started yet
+    if ((Add-Tournament "INTL" $ev.Page) -gt 0) { $used += $ev.Page; $taken++ }
+  }
+} catch {
+  Write-Host "   FAILED: $($_.Exception.Message)" -ForegroundColor Red
+  $failedCount++
+}
+Write-Host ""
+Write-Host ("Used: " + ($used -join ", "))
+
 # Safety: if Liquipedia refused us (or very little came back), keep the previous file
-if ($failedCount -gt 0 -or $all.Count -lt 1000) {
+if ($failedCount -gt 0 -or $all.Count -lt $MinGames) {
   Write-Host "Only $($all.Count) games, $failedCount tournaments failed - NOT saving (previous data kept)" -ForegroundColor Red
   exit 1
 }

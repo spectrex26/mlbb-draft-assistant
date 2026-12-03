@@ -84,9 +84,10 @@
           '<button data-group="lane"' + (groupBy === "lane" ? ' class="active"' : "") + ">By lane</button>" +
         "</div>" +
       "</div>" +
-      '<p class="small muted">From <b>' + stats.games + "</b> recorded games, all combined: " + stats.proGames +
-        " pro games (MPL ID, PH, MY, SG, KH, MENA, MTC Türkiye, M7, MSC, " + stats.firstDate + " → " + stats.lastDate + ")" +
-        (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : "") +
+      '<p class="small muted">From <b>' + stats.games + "</b> recorded games played in the <b>latest " +
+        (stats.window ? stats.window.count + " patches (" + stats.window.fromPatch + " → " + stats.window.toPatch + ")" : "patches") +
+        "</b>, all regions combined: " + stats.proGames + " pro games (latest MPL season of ID, PH, MY, SG, KH, MENA, MTC Türkiye + the 2 latest international events)" +
+        (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : " + logged matches (none yet)") +
         ". Heroes that are picked and banned the most rank highest. Hover a hero for its numbers. " +
         'Source: <a href="https://liquipedia.net/mobilelegends" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0).</p>' +
       (patchInfo ? '<div class="patch-box">' + patchInfo + "</div>" : "") +

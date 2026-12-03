@@ -91,6 +91,7 @@ The app learns from ~2,300 professional games (MPL Indonesia, Philippines, Malay
 Cambodia, MENA, MTC Türkiye, M7 and MSC 2026) and 18 patches, all from
 [Liquipedia](https://liquipedia.net/mobilelegends) (CC-BY-SA 3.0).
 
+- **Only the latest 5 patches** are used (hotfixes like 2.2.16a are not counted as a patch; change `LATEST_PATCHES` / `COUNT_HOTFIXES` in `js/logic/proAnalysis.js`). Pro games come from the **latest MPL season of every region** plus the **2 latest international events**.
 - **All regions are combined** into one data set, together with the matches you log yourself
   (one logged match counts like 2 pro games). The pattern engine is `js/logic/proAnalysis.js`.
 - It finds **winning combos** (pairs and trios on the same team) and **answers** (what enemies pick
@@ -131,7 +132,7 @@ friends. A shared online database for all users is a planned next stage.
 `.github/workflows/auto-update.yml` runs on GitHub every day at **04:00 Malaysia time**. It:
 
 1. downloads new **patches** (buffs, nerfs, adjustments, revamps),
-2. finds the **newest MPL seasons** in every region plus M-Series and MSC by itself and downloads new pro games,
+2. finds the **latest MPL season** of every region and the **2 latest international events** (M-Series / MSC) by itself and downloads their games,
 3. downloads missing **hero portraits**,
 4. checks the data — if it looks broken, nothing is saved and the website keeps the last good version,
 5. saves the new data and **publishes the website**.

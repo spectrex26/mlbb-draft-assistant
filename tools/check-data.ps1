@@ -25,7 +25,7 @@ $games = ([regex]::Matches($pro, '(?m)^\s+\["\d{4}-\d{2}-\d{2}"')).Count
 $patchJs = Get-Content (Join-Path $Root "js\data\patches.js") -Raw
 $patchCount = ([regex]::Matches($patchJs, 'release:\s*"\d{4}-\d{2}-\d{2}"')).Count
 Write-Host "Pro games: $games   Patches: $patchCount"
-if ($games -lt 1000) { $problems += "Only $games pro games (expected 1000+)" }
+if ($games -lt 300) { $problems += "Only $games pro games (expected 300+)" }
 if ($patchCount -lt 1) { $problems += "No patches found" }
 if ($problems.Count) {
   Write-Host ("DATA CHECK FAILED: " + ($problems -join "; ")) -ForegroundColor Red

@@ -1,8 +1,10 @@
 /* =====================================================================
    PATTERN ENGINE  (js/logic/proAnalysis.js)
    ---------------------------------------------------------------------
-   Learns from EVERY recorded game, all combined (no region split):
-     - professional games  (js/data/proMatches.js, all MPL regions + M7/MSC)
+   Learns from recorded games, all combined (no region split), but ONLY
+   games played in the latest LATEST_PATCHES patches (older META ignored):
+     - professional games  (js/data/proMatches.js: latest MPL season of every
+       region + the 2 latest international events)
      - your own logged matches (Log Match Result tab), each counts as
        USER_GAME_WEIGHT pro games because it is your real rank data
 
@@ -42,6 +44,8 @@ window.MLBB = window.MLBB || {};
     HALF_LIFE_DAYS: 90,
     PATCH_FACTOR: { buff: 0.5, nerf: 0.5, adjust: 0.75, revamp: 0.2 },
     PATCH_PREDICTION: { buff: 8, nerf: -8, revamp: 4, adjust: 0 },
+    LATEST_PATCHES: 5,       // only use games played in the latest 5 patches (older META is ignored)
+    COUNT_HOTFIXES: false,   // false: "2.2.16a"-style hotfixes don't count as a separate patch
     USER_GAME_WEIGHT: 2,     // one logged user match counts like 2 pro games
     PRIOR_GAMES: 5,          // smoothing for win rates
     MIN_PAIR_GAMES: 6,       // a pair needs this many real games to count as a pattern
@@ -63,6 +67,19 @@ window.MLBB = window.MLBB || {};
   function key2(a, b) { return a < b ? a + "-" + b : b + "-" + a; }
   function key3(a, b, c) { return [a, b, c].sort(function (x, y) { return x - y; }).join("-"); }
 
+  /* ---------- 0. Data window: the latest N patches ----------
+     Returns { fromPatch, toPatch, fromTime } or null if there are no patches. */
+  function patchWindow() {
+    const all = (MLBB.patches || []).slice().sort(function (a, b) { return a.release < b.release ? -1 : 1; });
+    const counted = SETTINGS.COUNT_HOTFIXES ? all : all.filter(function (p) { return !/[a-z]$/i.test(p.name); });
+    if (!counted.length) return null;
+    const recent = counted.slice(-SETTINGS.LATEST_PATCHES);
+    return {
+      fromPatch: recent[0].name, toPatch: recent[recent.length - 1].name, count: recent.length,
+      fromDate: recent[0].release, fromTime: toTime(recent[0].release)
+    };
+  }
+
   /* ---------- 1. All games, pro + user, in one format ---------- */
   function readGames() {
     const games = [];
@@ -79,7 +96,10 @@ window.MLBB = window.MLBB || {};
         winner: m.winner === "blue" ? 1 : 2, factor: SETTINGS.USER_GAME_WEIGHT
       });
     });
-    return games.filter(function (g) { return g.t1.length === 5 && g.t2.length === 5; });
+    const win = patchWindow();
+    return games.filter(function (g) {
+      return g.t1.length === 5 && g.t2.length === 5 && (!win || g.time >= win.fromTime);
+    });
   }
 
   function heroChangeList() {
@@ -115,7 +135,7 @@ window.MLBB = window.MLBB || {};
     if (cache) return cache;
     const games = readGames();
     const result = {
-      games: games.length, proGames: 0, userGames: 0,
+      games: games.length, proGames: 0, userGames: 0, window: patchWindow(),
       heroes: {}, pair: {}, trio: {}, vs: {},
       firstDate: null, lastDate: null, latestPatch: null, newPatches: []
     };
@@ -321,6 +341,7 @@ window.MLBB = window.MLBB || {};
     hasData: hasData,
     compute: compute,
     reset: reset,
+    patchWindow: patchWindow,
     tierList: tierList,
     heroTier: heroTier,
     pair: pair,

@@ -98,7 +98,7 @@
       section("Stage 6 – Recorded games, patches, META & combos");
       safe("pro", function () {
         const PA = MLBB.proAnalysis, games = MLBB.proData.games;
-        check("Pro data loaded (" + games.length + " games)", games.length >= 2000);
+        check("Pro data loaded (" + games.length + " games)", games.length >= 300);
         const badIds = games.filter(function (g) {
           return g[2].concat(g[3], g[4], g[5]).some(function (hid) { return !MLBB.heroById[hid]; }) || g[2].length !== 5 || g[3].length !== 5;
         });
@@ -108,7 +108,12 @@
         check("Patches are sorted oldest → newest", dates.join() === dates.slice().sort().join());
 
         const all = PA.compute();
-        check("All regions are combined into one data set (" + all.proGames + " pro games)", all.proGames === games.length);
+        const win = PA.patchWindow();
+        const inWindow = games.filter(function (g) { return g[0] >= win.fromDate; }).length;
+        check("Only games from the latest " + PA.SETTINGS.LATEST_PATCHES + " patches are used (" + win.fromPatch + " → " + win.toPatch +
+          ", " + all.proGames + " of " + games.length + " games)", win.count === PA.SETTINGS.LATEST_PATCHES && all.proGames === inWindow);
+        check("Hotfix patches (e.g. 2.2.16a) don't count as separate patches", !/[a-z]$/i.test(win.fromPatch));
+        check("All regions are combined into one data set", all.proGames > 0 && all.proGames <= games.length);
         const st = Object.values(all.heroes);
         check("Pick/ban/presence rates are between 0 and 1", st.every(function (s) { return s.presence >= 0 && s.presence <= 1 && s.pickRate <= 1; }));
         check("META scores are between 0 and 100", st.every(function (s) { return s.metaScore >= 0 && s.metaScore <= 100; }));
