@@ -29,3 +29,4 @@ where t.code_hash in (public._code_hash('TM-TEST-ONLY-Z9'), public._code_hash('T
 notify pgrst, 'reload schema';
 
 select 'Patch 002 installed: teams created by mistake can now be deleted' as result;
+
