@@ -63,7 +63,8 @@ $patches = @($patches | Sort-Object release)
 if ($patches.Count -lt 1) { Write-Host "No patches downloaded - keeping the existing js/data/patches.js" -ForegroundColor Red; exit 1 }
 
 # 4. Write js/data/patches.js
-$today = (Get-Date).ToString("yyyy-MM-dd")
+# Use the newest patch date (not today) so the file only changes when the data changes
+$today = ($patches | Select-Object -Last 1).release
 $rows = $patches | ForEach-Object {
   $c = ($_.changes.GetEnumerator() | ForEach-Object { '"' + $_.Key + '":"' + $_.Value + '"' }) -join ","
   '    { name: "' + $_.name + '", release: "' + $_.release + '", changes: {' + $c + '} }'
@@ -72,7 +73,7 @@ $rows = $patches | ForEach-Object {
 /* =====================================================================
    PATCH HISTORY  (js/data/patches.js) - GENERATED FILE.
    Re-create with tools\fetch-patches.ps1
-   Source: Liquipedia (CC-BY-SA 3.0). Collected: $today
+   Source: Liquipedia (CC-BY-SA 3.0). Newest patch: $today
    changes: { heroId: "buff" | "nerf" | "adjust" | "revamp" }
 
    You can also add a patch by hand (copy a line, newest at the bottom).

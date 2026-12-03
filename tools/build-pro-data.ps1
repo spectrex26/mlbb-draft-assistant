@@ -77,14 +77,15 @@ foreach ($g in $raw) {
 }
 
 # ---------- 4. Write js/data/proMatches.js ----------
-$today = (Get-Date).ToString("yyyy-MM-dd")
+# Use the newest game date (not today) so the file only changes when the data changes
+$today = ($raw | Where-Object { $_.date } | ForEach-Object { $_.date } | Sort-Object | Select-Object -Last 1)
 $header = @"
 /* =====================================================================
    PRO MATCH DATA  (js/data/proMatches.js) - GENERATED FILE, don't edit by hand.
    Re-create it with tools\fetch-pro-matches.ps1 then tools\build-pro-data.ps1
 
    Source: Liquipedia (https://liquipedia.net/mobilelegends), CC-BY-SA 3.0
-   Collected: $today   Games: $($lines.Count)
+   Newest game: $today   Games: $($lines.Count)
 
    One game = [date, region, team1 heroes, team2 heroes, team1 bans,
                team2 bans, winner (1 or 2), team1 side ("b"/"r"), length in seconds]

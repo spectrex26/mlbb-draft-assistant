@@ -3,7 +3,7 @@
    Re-create it with tools\fetch-pro-matches.ps1 then tools\build-pro-data.ps1
 
    Source: Liquipedia (https://liquipedia.net/mobilelegends), CC-BY-SA 3.0
-   Collected: 2026-12-03   Games: 3417
+   Newest game: 2026-11-15   Games: 3417
 
    One game = [date, region, team1 heroes, team2 heroes, team1 bans,
                team2 bans, winner (1 or 2), team1 side ("b"/"r"), length in seconds]
@@ -11,7 +11,7 @@
 window.MLBB = window.MLBB || {};
 MLBB.proData = {
   source: "Liquipedia (CC-BY-SA 3.0)",
-  collected: "2026-12-03",
+  collected: "2026-11-15",
   regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC T\u00fcrkiye", INTL: "M7 / MSC" },
   games: [
     ["2025-10-29","ID",[124,122,125,28,58],[75,42,73,53,48],[35,68,44,74,55],[17,56,128,116,82],2,"b",934],

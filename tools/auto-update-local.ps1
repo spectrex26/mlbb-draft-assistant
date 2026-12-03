@@ -52,17 +52,24 @@ Invoke-Step "build"       "build-pro-data.ps1"
 Invoke-Step "check"       "check-data.ps1"
 
 # Upload ONLY the generated data files (never anything else you are working on)
-$dataFiles = @("js/data/proMatches.js", "js/data/patches.js", "tools/unknown-codes.txt")
-foreach ($f in $dataFiles) {
-  if ((Test-Path $f) -or (& $git ls-files $f)) { & $git add -A -- $f 2>$null }
-}
+# Only files that exist now or are already tracked (git refuses unknown paths)
+$dataFiles = @("js/data/proMatches.js", "js/data/patches.js", "tools/unknown-codes.txt") |
+  Where-Object { (Test-Path $_) -or (& $git ls-files -- $_) }
+foreach ($f in $dataFiles) { & $git add -A -- $f 2>$null }
 & $git diff --cached --quiet -- $dataFiles
 if ($LASTEXITCODE -eq 0) {
   Write-Log "No new data today. Done."
   exit 0
 }
-& $git commit -q -m "Daily data update from laptop: patches and pro matches" -- $dataFiles
+& $git commit -q -m "Daily data update from laptop: patches and pro matches" -- $dataFiles 2>&1 |
+  ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
+if ($LASTEXITCODE -ne 0) { Write-Log "STOPPED: could not save the commit (nothing uploaded)"; exit 1 }
 & $git push --quiet 2>&1 | ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
-if ($LASTEXITCODE -ne 0) { Write-Log "STOPPED: upload to GitHub failed (will retry tomorrow)"; exit 1 }
-Write-Log "Uploaded new data. GitHub will publish the website in about a minute. Done."
+
+# Double-check the upload really reached GitHub
+& $git fetch --quiet 2>$null
+$local = (& $git rev-parse HEAD).Trim()
+$remote = (& $git rev-parse "@{u}").Trim()
+if ($local -ne $remote) { Write-Log "STOPPED: upload to GitHub failed (will retry tomorrow)"; exit 1 }
+Write-Log "Uploaded new data ($($local.Substring(0,7))). GitHub will publish the website in about a minute. Done."
 exit 0

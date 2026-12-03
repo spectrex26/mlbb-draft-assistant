@@ -1,7 +1,7 @@
-/* =====================================================================
+﻿/* =====================================================================
    PATCH HISTORY  (js/data/patches.js) - GENERATED FILE.
    Re-create with tools\fetch-patches.ps1
-   Source: Liquipedia (CC-BY-SA 3.0). Collected: 2026-12-03
+   Source: Liquipedia (CC-BY-SA 3.0). Newest patch: 2026-11-11
    changes: { heroId: "buff" | "nerf" | "adjust" | "revamp" }
 
    You can also add a patch by hand (copy a line, newest at the bottom).
