@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MLBB Draft Assistant – Tests</title>
+  <style>
+    body { font-family: Consolas, monospace; background: #0b1020; color: #dde; padding: 20px; }
+    .pass { color: #3ddc84; } .fail { color: #ff5c5c; font-weight: bold; }
+    h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 24px; color: #9ab; }
+  </style>
+</head>
+<body>
+  <h1>Automatic tests</h1>
+  <p>Open this file in a browser. Every line should be green.</p>
+  <div id="summary"></div>
+  <div id="out"></div>
+
+  <!-- Same scripts as the app, same order -->
+  <script src="../js/data/heroes.js"></script>
+  <script src="../js/data/draftModes.js"></script>
+  <script src="../js/data/rules.js"></script>
+  <script src="../js/logic/draftEngine.js"></script>
+  <script src="../js/logic/teamAnalysis.js"></script>
+  <script src="../js/logic/matchHistory.js"></script>
+  <script src="../js/logic/recommender.js"></script>
+
+  <script>
+    /* ---------- Stage 4 & 5 tests (analysis, scoring, learning) ---------- */
+    window.runLaterTests = function (section, check, safe) {
+      const E = MLBB.draftEngine, REC = MLBB.recommender;
+      const id = function (name) { return MLBB.heroes.find(function (h) { return h.name === name; }).id; };
+      function draftWith(bluePicks, redPicks) {
+        const d = E.createDraft("custom", { bansPerTeam: 0, firstTeam: "blue", banStyle: "allFirst" });
+        bluePicks.forEach(function (n) { d.actions.push({ team: "blue", type: "pick", heroId: id(n), lane: E.chooseLane(MLBB.heroById[id(n)], E.openLanes(d, "blue")) }); });
+        redPicks.forEach(function (n) { d.actions.push({ team: "red", type: "pick", heroId: id(n), lane: E.chooseLane(MLBB.heroById[id(n)], E.openLanes(d, "red")) }); });
+        return d;
+      }
+      function part(result, key) { return result.parts.find(function (p) { return p.key === key; }); }
+
+      section("Stage 4 – Scoring rules");
+      safe("scoring", function () {
+        const W = MLBB.rules.WEIGHTS;
+        check("Weights add up to 100", W.counter + W.synergy + W.lane + W.composition + W.powerSpike + W.strategy === 100);
+
+        const empty = E.createDraft("tournament", {});
+        const recs = REC.recommendPicks(empty, "blue", null);
+        check("Empty draft scores all 133 heroes", recs.length === 133);
+        const maxSum = recs[0].parts.reduce(function (s, p) { return s + p.max; }, 0);
+        check("Score parts' maximums add up to 100", maxSum === 100, maxSum);
+        check("Every score is between 0 and 100", recs.every(function (r) { return r.total >= 0 && r.total <= 100; }));
+        check("Every score has an explanation", recs.every(function (r) { return r.parts.every(function (p) { return p.reasons.length > 0; }); }));
+
+        // Banned / picked heroes never recommended
+        const d = draftWith(["Tigreal"], ["Gusion"]);
+        d.actions.push({ team: "blue", type: "ban", heroId: id("Ling") });
+        const ids = REC.recommendPicks(d, "blue", null).map(function (r) { return r.heroId; });
+        check("Banned and picked heroes are not recommended",
+          ids.indexOf(id("Ling")) === -1 && ids.indexOf(id("Tigreal")) === -1 && ids.indexOf(id("Gusion")) === -1);
+
+        // Lane fit
+        const ctx = REC.buildContext(d, "blue", null);
+        check("Roam-only hero gets 0 lane points when Roam is taken", part(REC.scoreHero(id("Franco"), ctx), "lane").points === 0);
+        check("Hero whose main lane is open gets 20 lane points", part(REC.scoreHero(id("Layla"), ctx), "lane").points === 20);
+
+        // Counter: vs mobile assassins, Khufra (AntiDash, CC) should beat Layla
+        const d2 = draftWith([], ["Gusion", "Fanny", "Lancelot"]);
+        const c2 = REC.buildContext(d2, "blue", null);
+        const khufra = part(REC.scoreHero(id("Khufra"), c2), "counter").points;
+        const layla = part(REC.scoreHero(id("Layla"), c2), "counter").points;
+        check("Khufra counters mobile assassins better than Layla", khufra > layla, khufra + " vs " + layla);
+
+        // Strategy triangle: enemy all Teamfight -> Pickoff hero gets 10, Splitpush hero gets 1
+        const d3 = draftWith([], ["Tigreal", "Estes", "Pharsa"]);
+        const c3 = REC.buildContext(d3, "blue", null);
+        check("Pickoff hero counters Teamfight enemy (10/10)", part(REC.scoreHero(id("Saber"), c3), "strategy").points === 10);
+        check("Splitpush hero is countered by Teamfight enemy (1/10)", part(REC.scoreHero(id("Sun"), c3), "strategy").points === 1);
+
+        // Composition: team of 3 physical -> magic hero fills damage gap
+        const d4 = draftWith(["Tigreal", "Ling", "Layla"], []);
+        const c4 = REC.buildContext(d4, "blue", null);
+        const comp = part(REC.scoreHero(id("Pharsa"), c4), "composition");
+        check("Magic hero fills a missing-magic-damage gap", comp.reasons.some(function (r) { return r.indexOf("magic damage") !== -1; }));
+
+        check("Colour thresholds: 70 green, 50 yellow, 49 red",
+          REC.colorFor(70) === "green" && REC.colorFor(50) === "yellow" && REC.colorFor(49) === "red");
+
+        const a = MLBB.teamAnalysis.analyzeTeam([id("Ling"), id("Fanny"), id("Layla")]);
+        check("Analysis finds 'no magic damage' and 'no frontline'",
+          a.weaknesses.some(function (w) { return w.indexOf("magic") !== -1; }) &&
+          a.weaknesses.some(function (w) { return w.indexOf("frontline") !== -1; }), a.weaknesses.join(" | "));
+
+        // Ban suggestions are the enemy's best picks
+        const bans = REC.recommendBans(E.createDraft("tournament", {}), "blue", null);
+        check("Ban suggestions return heroes", bans.length === 133);
+      });
+
+      section("Stage 5 – Match history & learning");
+      safe("learning", function () {
+        const H = MLBB.matchHistory;
+        const backup = localStorage.getItem("mlbbDraft.matches.v1"); // protect real data
+        try {
+          H.clearAll();
+          function match(winner, n) {
+            return {
+              id: "test_" + n, date: "2026-12-03", mode: "custom", winner: winner, durationMin: 15,
+              blue: { bans: [], picks: ["Tigreal", "Ling", "Pharsa", "Layla", "Chou"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) },
+              red: { bans: [], picks: ["Franco", "Fanny", "Eudora", "Miya", "Zilong"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) }
+            };
+          }
+          for (let i = 0; i < 6; i++) check("Save match " + (i + 1), H.addMatch(match("blue", i)).ok);
+          check("Rejects a match with only 4 picks", !H.addMatch({ winner: "blue", blue: { picks: [1, 2, 3, 4] }, red: { picks: [] } }).ok);
+
+          const learned = H.buildLearned(H.loadMatches());
+          const s = learned.hero(id("Ling"));
+          check("Ling: 6 wins in 6 games", s.games === 6 && s.wins === 6);
+          check("Smoothed win rate is below 100% (6/6 -> " + Math.round(s.rate * 100) + "%)", s.rate < 1 && s.rate > 0.7);
+          check("Learned matchup Ling vs Fanny is positive", learned.vs(id("Ling"), id("Fanny")).rate > 0.5);
+
+          const d = draftWith([], ["Fanny"]);
+          const ctx = REC.buildContext(d, "blue", learned);
+          const r = REC.scoreHero(id("Ling"), ctx);
+          const dataPart = part(r, "data");
+          check("Match data bonus appears and is positive for Ling", dataPart && dataPart.points > 0);
+
+          const exported = H.exportJSON();
+          H.clearAll();
+          const imp = H.importJSON(exported);
+          check("Export then import restores 6 matches", imp.ok && imp.added === 6 && H.loadMatches().length === 6);
+          check("Importing the same file again adds no duplicates", H.importJSON(exported).added === 0);
+          check("Invalid file is rejected", !H.importJSON("not json").ok);
+        } finally {
+          if (backup === null) localStorage.removeItem("mlbbDraft.matches.v1");
+          else localStorage.setItem("mlbbDraft.matches.v1", backup);
+        }
+      });
+    };
+  </script>
+
+  <script>
+    const out = document.getElementById("out");
+    let passed = 0, failed = 0;
+
+    function section(name) { out.insertAdjacentHTML("beforeend", "<h2>" + name + "</h2>"); }
+    function check(name, condition, detail) {
+      if (condition) passed++; else failed++;
+      out.insertAdjacentHTML("beforeend",
+        '<div class="' + (condition ? "pass" : "fail") + '">' + (condition ? "✔ " : "✘ ") + name +
+        (!condition && detail ? " — " + detail : "") + "</div>");
+    }
+    function seqString(seq) {
+      return seq.map(function (s) { return (s.team === "blue" ? "B" : "R") + (s.type === "ban" ? "b" : "p"); }).join(" ");
+    }
+    function safe(name, fn) {
+      try { fn(); } catch (e) { check(name + " (crashed)", false, e.message); }
+    }
+
+    /* ---------------- STAGE 1: HERO DATA ---------------- */
+    section("Stage 1 – Hero database");
+    safe("hero data", function () {
+      const H = MLBB.heroes;
+      check("133 heroes loaded", H.length === 133, "found " + H.length);
+      const ids = new Set(H.map(function (h) { return h.id; }));
+      check("All ids unique", ids.size === H.length);
+      const names = new Set(H.map(function (h) { return h.name.toLowerCase(); }));
+      check("All names unique", names.size === H.length);
+      const problems = [];
+      H.forEach(function (h) {
+        if (!h.roles.length || h.roles.some(function (r) { return MLBB.ROLES.indexOf(r) === -1; })) problems.push(h.name + ": role");
+        if (!h.lanes.length || h.lanes.some(function (l) { return MLBB.LANES.indexOf(l) === -1; })) problems.push(h.name + ": lane");
+        if (!h.playstyles.length || h.playstyles.some(function (p) { return MLBB.PLAYSTYLES.indexOf(p) === -1; })) problems.push(h.name + ": playstyle");
+        if (["Physical", "Magic", "Mixed"].indexOf(h.damage) === -1) problems.push(h.name + ": damage");
+        if (["Early", "Mid", "Late"].indexOf(h.spike) === -1) problems.push(h.name + ": spike");
+        if (!h.specialities.length) problems.push(h.name + ": speciality");
+        MLBB.STAT_NAMES.forEach(function (s) {
+          const v = h.stats[s];
+          if (typeof v !== "number" || v < 0 || v > 3) problems.push(h.name + ": stat " + s);
+        });
+      });
+      check("Every hero has valid role, lane, playstyle, damage, spike, speciality and ratings",
+        problems.length === 0, problems.join(", "));
+      const lanes = {};
+      MLBB.LANES.forEach(function (l) { lanes[l] = H.filter(function (h) { return h.lanes.indexOf(l) !== -1; }).length; });
+      check("Every lane has at least 15 heroes", Object.values(lanes).every(function (n) { return n >= 15; }), JSON.stringify(lanes));
+    });
+
+    /* ---------------- STAGE 2: DRAFT RULES ---------------- */
+    section("Stage 2 – Draft sequences");
+    safe("sequences", function () {
+      const build = MLBB.draftModes.buildSequence;
+      check("Tournament order is correct",
+        seqString(build("tournament")) ===
+        "Bb Rb Bb Rb Bb Rb Bp Rp Rp Bp Bp Rp Rb Bb Rb Bb Rp Bp Bp Rp",
+        seqString(build("tournament")));
+
+      const picks = "Bp Rp Rp Bp Bp Rp Rp Bp Bp Rp";
+      check("Rank Mythic: 5 bans each, then 1-2-2-2-2-1",
+        seqString(build("rank", { tier: "mythic" })) === "Bb Rb Bb Rb Bb Rb Bb Rb Bb Rb " + picks);
+      check("Rank Legend: 4 bans each",
+        seqString(build("rank", { tier: "legend" })) === "Bb Rb Bb Rb Bb Rb Bb Rb " + picks);
+      check("Rank Epic: 3 bans each",
+        seqString(build("rank", { tier: "epic" })) === "Bb Rb Bb Rb Bb Rb " + picks);
+      check("Custom: 0 bans = picks only",
+        seqString(build("custom", { bansPerTeam: 0, firstTeam: "blue", banStyle: "allFirst" })) === picks);
+      check("Custom: red first mirrors the order",
+        seqString(build("custom", { bansPerTeam: 1, firstTeam: "red", banStyle: "allFirst" })) ===
+        "Rb Bb Rp Bp Bp Rp Rp Bp Bp Rp Rp Bp");
+      const two = build("custom", { bansPerTeam: 5, firstTeam: "blue", banStyle: "twoPhase" });
+      check("Custom two-phase with 5 bans equals tournament", seqString(two) === seqString(build("tournament")));
+    });
+
+    section("Stage 2 – Draft engine");
+    safe("engine", function () {
+      const E = MLBB.draftEngine;
+      const d = E.createDraft("tournament", {});
+      check("First turn is Blue ban", E.currentStep(d).team === "blue" && E.currentStep(d).type === "ban");
+      check("Ban works", E.applyAction(d, 1).ok);
+      check("Same hero cannot be used twice", !E.applyAction(d, 1).ok);
+      check("Now Red's turn", E.currentStep(d).team === "red");
+      E.undo(d);
+      check("Undo returns to Blue's turn and frees hero", E.currentStep(d).team === "blue" && E.isHeroAvailable(d, 1));
+
+      // Ban 6, then picks
+      [1, 2, 3, 4, 5, 6].forEach(function (id) { E.applyAction(d, id); });
+      E.applyAction(d, 113); // Blue picks Tigreal
+      check("Pick gets main lane automatically (Tigreal -> Roam)", E.getTeam(d, "blue").picks[0].lane === "Roam");
+      E.applyAction(d, 50); E.applyAction(d, 41); // Red: Gusion (Jungle), Franco (Roam)
+      E.applyAction(d, 7);  // Blue: Angela (banned? no, id 7 is free) -> Roam taken -> another lane
+      const angela = E.getTeam(d, "blue").picks[1];
+      check("If main lane is taken, hero goes to a free lane", angela.lane !== "Roam" && angela.lane !== null, angela.lane);
+      E.setLane(d, "blue", 7, "Roam");
+      const bluePicks = E.getTeam(d, "blue").picks;
+      check("Changing lane swaps with teammate",
+        bluePicks[1].lane === "Roam" && bluePicks[0].lane === angela.lane);
+
+      // Finish the draft
+      const free = MLBB.heroes.map(function (h) { return h.id; }).filter(function (id) { return E.isHeroAvailable(d, id); });
+      while (!E.isComplete(d)) E.applyAction(d, free.shift());
+      check("Draft completes after 20 actions", d.actions.length === 20);
+      check("Each team has 5 picks and 5 bans",
+        E.getTeam(d, "blue").picks.length === 5 && E.getTeam(d, "red").bans.length === 5);
+      const lanesBlue = E.getTeam(d, "blue").picks.map(function (p) { return p.lane; });
+      check("A team never has two heroes in the same lane", new Set(lanesBlue).size === 5, lanesBlue.join(","));
+      check("Actions after completion are rejected", !E.applyAction(d, free[0]).ok);
+    });
+
+    /* Later stages add their tests below (see testsStage4 / testsStage5) */
+    if (window.runLaterTests) window.runLaterTests(section, check, safe);
+
+    document.getElementById("summary").innerHTML =
+      '<h2 class="' + (failed ? "fail" : "pass") + '">' + passed + " passed, " + failed + " failed</h2>";
+  </script>
+</body>
+</html>

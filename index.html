@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MLBB Draft Pick Assistant</title>
+  <meta name="description" content="Draft simulator and pick/ban recommendations for Mobile Legends: Bang Bang.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 94,28 94,72 50,96 6,72 6,28' fill='%23f2c14e'/><text x='50' y='66' font-size='46' text-anchor='middle'>⚔</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ============ TOP BAR: title, mode, undo/reset ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">⚔</span>
+      <div>
+        <h1>MLBB DRAFT ASSISTANT</h1>
+        <p class="brand-sub">Counter picks · Team composition · Strategy</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" id="modeTabs" aria-label="Draft mode">
+      <button data-mode="tournament">Tournament</button>
+      <button data-mode="rank">Rank</button>
+      <button data-mode="custom">Custom</button>
+    </nav>
+
+    <div class="mode-options" id="modeOptions"></div>
+
+    <div class="top-actions">
+      <button class="btn" id="undoBtn" title="Undo last ban/pick (Ctrl+Z)">↶ Undo</button>
+      <button class="btn btn-danger" id="resetBtn" title="Start the draft again">⟲ Reset</button>
+    </div>
+  </header>
+
+  <!-- ============ WHOSE TURN IS IT ============ -->
+  <section class="turn-banner" id="turnBanner" aria-live="polite"></section>
+
+  <!-- ============ DRAFT BOARD ============ -->
+  <main class="draft-layout">
+    <aside class="team-panel team-blue" id="bluePanel"></aside>
+
+    <section class="center-panel">
+      <div class="filters" id="filters">
+        <input type="search" id="searchInput" placeholder="Search hero…" autocomplete="off">
+        <select id="laneFilter"><option value="">All lanes</option></select>
+        <select id="roleFilter"><option value="">All roles</option></select>
+        <select id="damageFilter">
+          <option value="">All damage</option>
+          <option>Physical</option><option>Magic</option><option>Mixed</option>
+        </select>
+        <select id="styleFilter"><option value="">All playstyles</option></select>
+        <select id="sortSelect" title="Sort heroes">
+          <option value="name">Sort: A–Z</option>
+          <option value="score">Sort: Score</option>
+        </select>
+      </div>
+      <div class="hero-grid" id="heroGrid"></div>
+      <p class="hint">Tip: tap a hero to see details, double-click (or press “Lock in”) to ban/pick.</p>
+    </section>
+
+    <aside class="team-panel team-red" id="redPanel"></aside>
+  </main>
+
+  <!-- ============ RECOMMENDATIONS + SELECTED HERO ============ -->
+  <section class="insights">
+    <div class="card" id="recommendCard"></div>
+    <div class="card" id="selectedCard"></div>
+  </section>
+
+  <!-- ============ TEAM ANALYSIS ============ -->
+  <section class="card" id="analysisCard"></section>
+
+  <!-- ============ TABS: history, match log, learning, help ============ -->
+  <section class="card tabs-card">
+    <div class="tabs" id="tabs">
+      <button data-tab="history" class="active">Draft History</button>
+      <button data-tab="log">Log Match Result</button>
+      <button data-tab="data">Learning Data</button>
+      <button data-tab="help">How Scoring Works</button>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+  </section>
+
+  <footer class="footer">
+    Fan-made tool · Not affiliated with Moonton · Hero ratings are strategic estimates — update <code>js/data/heroes.js</code> after balance patches.
+  </footer>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <!-- Scripts: data first, then logic, then UI, then the app -->
+  <script src="js/data/heroes.js"></script>
+  <script src="js/data/draftModes.js"></script>
+  <script src="js/data/rules.js"></script>
+  <script src="js/logic/draftEngine.js"></script>
+  <script src="js/logic/teamAnalysis.js"></script>
+  <script src="js/logic/matchHistory.js"></script>
+  <script src="js/logic/recommender.js"></script>
+  <script src="js/ui/dom.js"></script>
+  <script src="js/ui/draftBoard.js"></script>
+  <script src="js/ui/heroGrid.js"></script>
+  <script src="js/ui/insights.js"></script>
+  <script src="js/ui/matchPanel.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

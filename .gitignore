@@ -1,0 +1,5 @@
+# Files that should NOT be uploaded to GitHub
+.claude/
+*.log
+Thumbs.db
+desktop.ini
