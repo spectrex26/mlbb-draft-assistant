@@ -109,7 +109,8 @@
       teamPart = t
         ? '<div class="use-team-box"><span class="small muted">Your team on this device</span>' +
             "<b>👥 " + ui.escapeHtml(t.name) + '</b><code>' + t.code + "</code>" +
-            '<span class="small muted">Suggestions will use pro data + this team\'s training matches. To switch team, leave it in the Team tab.</span></div>'
+            '<span class="small muted">Suggestions will use pro data + this team\'s training matches.</span>' +
+            '<button class="btn btn-small btn-danger remove-team" id="setupRemoveTeam">✕ Wrong team / created by mistake</button></div>'
         : '<div class="use-team-box">' +
             '<div class="team-actions">' +
               '<div class="team-box"><b>Create a team</b><input type="text" id="setupTeamName" maxlength="30" placeholder="Team name">' +

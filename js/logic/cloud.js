@@ -161,9 +161,11 @@ window.MLBB = window.MLBB || {};
   // ---------- teams ----------
   function createTeam(code, name) { return rpc("create_team", { code: code, team_name: name }); }
   function teamInfo(code) { return rpc("team_info", { code: code }); }
+  // "deleted" | "has_matches" (kept online) | "not_found"
+  function deleteTeam(code) { return rpc("delete_team", { code: code }); }
 
   MLBB.cloud = {
     CONFIG: CONFIG, status: status, sync: sync, pushMatch: pushMatch, cachedMatches: cachedMatches,
-    createTeam: createTeam, teamInfo: teamInfo, deviceId: deviceId, pullPublic: pullPublic, pullTeam: pullTeam
+    createTeam: createTeam, teamInfo: teamInfo, deleteTeam: deleteTeam, deviceId: deviceId, pullPublic: pullPublic, pullTeam: pullTeam
   };
 })();

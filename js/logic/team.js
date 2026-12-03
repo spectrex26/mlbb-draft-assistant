@@ -81,6 +81,23 @@ window.MLBB = window.MLBB || {};
 
   function leave() { localStorage.removeItem(KEY); }
 
+  /* Remove a team from THIS device completely: the team profile, the
+     downloaded copy of its matches, and its matches saved here.
+     (Online data is handled separately by MLBB.cloud.deleteTeam.)       */
+  function forget(code) {
+    const t = saved();
+    if (t && t.code === code) localStorage.removeItem(KEY);
+    localStorage.removeItem("mlbbDraft.cloud.team.v1");
+    MLBB.matchHistory.loadMatches()
+      .filter(function (m) { return m.team === code; })
+      .forEach(function (m) { MLBB.matchHistory.deleteMatch(m.id); });
+  }
+
+  // Team matches saved on this device that are not uploaded yet
+  function unsyncedCount(code) {
+    return MLBB.matchHistory.loadMatches().filter(function (m) { return m.team === code && !m.synced; }).length;
+  }
+
   // Matches that belong to a team code: saved on this device + downloaded
   // from the cloud (teammates' matches). Same id = same match, kept once.
   function teamMatches(code) {
@@ -158,7 +175,8 @@ window.MLBB = window.MLBB || {};
   }
 
   MLBB.team = {
-    current: current, saved: saved, setActive: setActive, markRegistered: markRegistered, create: create, join: join, leave: leave,
+    current: current, saved: saved, setActive: setActive, markRegistered: markRegistered,
+    forget: forget, unsyncedCount: unsyncedCount, create: create, join: join, leave: leave,
     isValidCode: isValidCode, normaliseCode: normaliseCode,
     teamMatches: teamMatches, exportFile: exportFile, importFile: importFile, stats: stats
   };

@@ -254,6 +254,7 @@
       // ---- Step 1: Solo or Team ----
       const useBtn = e.target.closest("[data-use]");
       if (useBtn) { state.use = useBtn.dataset.use; render(); return; }
+      if (e.target.id === "setupRemoveTeam") { removeTeam(false); return; }
       if (e.target.id === "setupCreateTeam") { createTeam($("setupTeamName").value, false); return; }
       if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false); return; }
       if (e.target.id === "setupNextBtn") {
@@ -473,12 +474,7 @@
           MLBB.team.exportFile());
         return;
       }
-      if (e.target.id === "leaveTeamBtn") {
-        if (!confirm("Leave this team? Its matches stay on this device and come back if you join again.")) return;
-        MLBB.team.leave();
-        teamChanged("You left the team. Suggestions use pro + public data again.");
-        return;
-      }
+      if (e.target.id === "leaveTeamBtn") { removeTeam(true); return; }
       if (e.target.id === "unmarkPracticeBtn") { state.draft.practice = false; save(); renderTab(); render(); return; }
       if (e.target.id === "exportBtn") exportData();
       if (e.target.id === "clearDataBtn") {
@@ -579,6 +575,42 @@
       else toast("Team “" + t.name + "” created. Code: " + t.code);
     }, function () {
       toast("Team “" + t.name + "” created on this device. It will go online when you are connected.", true);
+    });
+  }
+
+  /* Wrong team / created by mistake / leaving:
+     - team with NO matches  -> deleted everywhere (this device + online)
+     - team WITH matches      -> removed from this device only; teammates keep it  */
+  function removeTeam(fromTeamTab) {
+    const t = MLBB.team.saved();
+    if (!t) return;
+    const matches = MLBB.team.teamMatches(t.code).length;
+    const waiting = MLBB.team.unsyncedCount(t.code);
+
+    function done(message) {
+      MLBB.team.forget(t.code);
+      state.use = fromTeamTab ? "solo" : "team";   // from step 1: stay on Team so you can Join straight away
+      refreshLearned();
+      render();
+      toast(message);
+      if (fromTeamTab) syncNow();
+    }
+
+    if (matches > 0) {
+      if (!confirm("“" + t.name + "” has " + matches + " training match(es) shared with your teammates.\n\n" +
+          "Remove it from THIS device only? Your teammates keep all the data." +
+          (waiting ? "\n\n⚠ " + waiting + " match(es) saved here are not uploaded yet and will be lost." : ""))) return;
+      done("Removed “" + t.name + "” from this device. Teammates still have it.");
+      return;
+    }
+
+    if (!confirm("Delete team “" + t.name + "” (" + t.code + ")?\n\nIt has no matches yet, so it will be deleted completely.")) return;
+    if (!t.registered) { done("Team “" + t.name + "” deleted."); return; }
+    MLBB.cloud.deleteTeam(t.code).then(function (res) {
+      if (res === "has_matches") done("Removed from this device. A teammate already added matches, so the team stays online for them.");
+      else done("Team “" + t.name + "” deleted.");
+    }, function () {
+      done("Removed from this device. (Couldn't reach the online database — the empty team stays there, which is harmless.)");
     });
   }
 

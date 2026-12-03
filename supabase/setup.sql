@@ -196,6 +196,18 @@ language sql security definer set search_path = public as $$
   delete from public.team_matches where code_hash = public._code_hash(code) and id = match_id returning true;
 $$;
 
+-- Delete a team created by mistake: ONLY if it has no matches yet
+-- (a team with data is never deleted online, so one member can't wipe it)
+create or replace function public.delete_team(code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare h text := public._code_hash(code);
+begin
+  if not exists (select 1 from public.teams where code_hash = h) then return 'not_found'; end if;
+  if exists (select 1 from public.team_matches where code_hash = h) then return 'has_matches'; end if;
+  delete from public.teams where code_hash = h;
+  return 'deleted';
+end $$;
+
 -- ---------- 6. Who may call what ----------
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.add_public_match(jsonb, text)        to anon, authenticated;
@@ -204,6 +216,7 @@ grant execute on function public.team_info(text)                      to anon, a
 grant execute on function public.team_add_match(text, jsonb)          to anon, authenticated;
 grant execute on function public.team_list_matches(text, date)        to anon, authenticated;
 grant execute on function public.team_delete_match(text, text)        to anon, authenticated;
+grant execute on function public.delete_team(text)                    to anon, authenticated;
 
 -- Tell the Data API to reload so the new tables/functions are visible
 notify pgrst, 'reload schema';

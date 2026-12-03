@@ -823,3 +823,4 @@ body {
   .use-team-box .team-box .small { display: none; }
   .setup-box .start-btn { margin-top: 12px; }
 }
+.use-team-box .remove-team { width: fit-content; margin-top: 4px; }

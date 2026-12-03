@@ -35,7 +35,7 @@
           "</b> (<code>" + savedTeam.code + "</code>) is saved on this device but not used.</div>" +
         '<div class="data-actions">' +
           '<button class="btn btn-primary" id="activateTeamBtn">Use 👥 ' + ui.escapeHtml(savedTeam.name) + " now</button>" +
-          '<button class="btn btn-danger" id="leaveTeamBtn">Leave this team</button>' +
+          '<button class="btn btn-danger" id="leaveTeamBtn">✕ Leave / delete this team</button>' +
         "</div>";
       return;
     }
@@ -82,7 +82,7 @@
       '<div class="data-actions">' +
         '<button class="btn" id="teamExportBtn">⬇ Export team file</button>' +
         '<label class="btn">⬆ Import team file<input type="file" id="teamImportInput" accept=".json,application/json" hidden></label>' +
-        '<button class="btn btn-danger" id="leaveTeamBtn">Leave team</button>' +
+        '<button class="btn btn-danger" id="leaveTeamBtn">✕ Leave / delete team</button>' +
       "</div>" +
 
       "<h4>TEAM STATS</h4>" +
