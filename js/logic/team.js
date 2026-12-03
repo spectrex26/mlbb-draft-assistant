@@ -81,9 +81,17 @@ window.MLBB = window.MLBB || {};
 
   function leave() { localStorage.removeItem(KEY); }
 
-  // Matches that belong to a team code
+  // Matches that belong to a team code: saved on this device + downloaded
+  // from the cloud (teammates' matches). Same id = same match, kept once.
   function teamMatches(code) {
-    return MLBB.matchHistory.loadMatches().filter(function (m) { return m.team === code; });
+    const local = MLBB.matchHistory.loadMatches().filter(function (m) { return m.team === code; });
+    const cloud = MLBB.cloud ? MLBB.cloud.cachedMatches().filter(function (m) { return m.team === code; }) : [];
+    const seen = {};
+    return local.concat(cloud).filter(function (m) {
+      if (seen[m.id]) return false;
+      seen[m.id] = true;
+      return true;
+    });
   }
 
   /* Team file: team code + name + its matches. Teammates import it to join

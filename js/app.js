@@ -62,7 +62,8 @@
   // Matches for the current mode: Team Mode = this team's matches only; normal = personal/public only
   function visibleMatches() {
     const team = MLBB.team.current();
-    return HIST.loadMatches().filter(function (m) { return team ? m.team === team.code : !m.team; });
+    if (team) return MLBB.team.teamMatches(team.code);   // includes teammates' matches from the cloud
+    return HIST.loadMatches().filter(function (m) { return !m.team; });
   }
 
   function refreshLearned() {

@@ -128,6 +128,20 @@ heroes beat which. Win rates are smoothed (5 imaginary games at 50%) so a few ga
 Data is saved in your browser only. Use **Export / Import** in *Learning Data* to combine data with
 friends. A shared online database for all users is a planned next stage.
 
+## Online data (Supabase, free plan)
+
+`js/logic/cloud.js` connects to a free Supabase project (database rules in `supabase/setup.sql`):
+- **Solo / public:** every saved match is shared, so META and combos learn from all users.
+  Each device can add at most 30 matches a day; the same draft + result is only stored once.
+- **Team training:** matches are private to the team. A teammate only needs the **team code** to get
+  the same data on their phone. Codes are stored as a hash, and the team tables can't be read directly.
+- Matches older than ~270 days (about 8 patches) are deleted automatically; the app uses the latest 5 patches.
+- Offline? The app keeps working with its saved copy and uploads waiting matches later.
+
+The key in `cloud.js` is the **publishable** key (meant to be public). Never put a secret / service_role key
+in the website. If you change the database rules, edit `supabase/setup.sql` and run it again in the
+Supabase **SQL Editor**. Free projects pause after a week without visits; wake it up in the Supabase dashboard.
+
 ## Install it like an app (free, no app store)
 
 The website is a PWA (`manifest.webmanifest` + `sw.js`):
