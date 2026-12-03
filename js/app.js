@@ -57,8 +57,14 @@
     }));
   }
 
+  // Matches for the current mode: Team Mode = this team's matches only; normal = personal/public only
+  function visibleMatches() {
+    const team = MLBB.team.current();
+    return HIST.loadMatches().filter(function (m) { return team ? m.team === team.code : !m.team; });
+  }
+
   function refreshLearned() {
-    state.learned = HIST.buildLearned(HIST.loadMatches());
+    state.learned = HIST.buildLearned(visibleMatches());
     MLBB.proAnalysis.reset(); // logged matches feed the pattern engine too
   }
 
@@ -152,6 +158,9 @@
       return;
     }
     $("modeLabel").textContent = MLBB.draftBoard.modeLabel(state.mode, state.options);
+    const team = MLBB.team.current();
+    $("teamBadge").hidden = !team;
+    $("teamBadge").textContent = team ? "👥 " + team.name : "";
     MLBB.draftBoard.renderBanner($("turnBanner"), draft);
     MLBB.draftBoard.renderTeamPanel($("bluePanel"), draft, "blue");
     MLBB.draftBoard.renderTeamPanel($("redPanel"), draft, "red");
@@ -227,9 +236,10 @@
     });
     const body = $("tabBody");
     if (state.tab === "history") MLBB.draftBoard.renderHistory(body, state.draft);
-    else if (state.tab === "log") MLBB.matchPanel.renderLogTab(body, state.draft, HIST.loadMatches());
-    else if (state.tab === "data") MLBB.matchPanel.renderDataTab(body, HIST.loadMatches(), state.learned);
+    else if (state.tab === "log") MLBB.matchPanel.renderLogTab(body, state.draft, visibleMatches(), MLBB.team.current());
+    else if (state.tab === "data") MLBB.matchPanel.renderDataTab(body, visibleMatches(), state.learned);
     else if (state.tab === "meta") MLBB.metaPanel.renderMetaTab(body, state.metaGroup, state.tierFilter);
+    else if (state.tab === "team") MLBB.teamPanel.renderTeamTab(body);
     else MLBB.matchPanel.renderHelpTab(body);
   }
 
@@ -405,6 +415,36 @@
         HIST.deleteMatch(del.dataset.delete);
         refreshLearned(); render(); toast("Match deleted.");
       }
+      // ---- Team Mode buttons ----
+      if (e.target.id === "createTeamBtn") {
+        const t = MLBB.team.create($("teamNameInput").value);
+        teamChanged("Team “" + t.name + "” created. Share code " + t.code + " with your teammates.");
+        return;
+      }
+      if (e.target.id === "joinTeamBtn") {
+        const r = MLBB.team.join($("teamCodeInput").value, $("joinNameInput").value);
+        if (!r.ok) { toast(r.error, true); return; }
+        teamChanged("Joined team “" + r.team.name + "”. Import the team file to get its matches.");
+        return;
+      }
+      if (e.target.id === "copyCodeBtn") {
+        const code = MLBB.team.current().code;
+        (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject())
+          .then(function () { toast("Team code copied."); }, function () { toast("Code: " + code); });
+        return;
+      }
+      if (e.target.id === "teamExportBtn") {
+        const t = MLBB.team.current();
+        downloadFile("team-" + t.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + "-" + new Date().toISOString().slice(0, 10) + ".json",
+          MLBB.team.exportFile());
+        return;
+      }
+      if (e.target.id === "leaveTeamBtn") {
+        if (!confirm("Leave this team? Its matches stay on this device and come back if you join again.")) return;
+        MLBB.team.leave();
+        teamChanged("You left the team. Suggestions use pro + public data again.");
+        return;
+      }
       if (e.target.id === "unmarkPracticeBtn") { state.draft.practice = false; save(); renderTab(); render(); return; }
       if (e.target.id === "exportBtn") exportData();
       if (e.target.id === "clearDataBtn") {
@@ -425,6 +465,16 @@
         return;
       }
       if (e.target.id === "tierFilterSelect") { state.tierFilter = e.target.value; renderTab(); return; }
+      if (e.target.id === "teamImportInput" && e.target.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          const r = MLBB.team.importFile(reader.result);
+          if (!r.ok) { toast(r.error, true); return; }
+          teamChanged("Team “" + r.team.name + "”: " + r.added + " matches imported" + (r.skipped ? " (" + r.skipped + " already here)" : "") + ".");
+        };
+        reader.readAsText(e.target.files[0]);
+        return;
+      }
       if (e.target.id !== "importInput" || !e.target.files[0]) return;
       const reader = new FileReader();
       reader.onload = function () {
@@ -455,24 +505,42 @@
       patch: String(f.get("patch") || "").trim(),
       notes: String(f.get("notes") || "").trim()
     };
+    // Team Mode: tag the match with the team code and which side the team played
+    const team = MLBB.team.current();
+    if (team) { match.team = team.code; match.ourSide = f.get("ourSide"); }
     const r = HIST.addMatch(match);
     if (!r.ok) { toast(r.error, true); return; }
     refreshLearned();
     toast("Match saved! The assistant has learned from " + state.learned.totalMatches + " matches.");
     newDraft();
-    state.tab = "data";
+    state.tab = team ? "team" : "data";
     render();
   }
 
+  // Learning Data export: only the matches of the current mode, so team
+  // (private) matches never end up in a public/personal export file
   function exportData() {
-    const blob = new Blob([HIST.exportJSON()], { type: "application/json" });
+    downloadFile("mlbb-matches-" + new Date().toISOString().slice(0, 10) + ".json",
+      JSON.stringify({ app: "mlbb-draft-assistant", version: 1, matches: visibleMatches() }, null, 2));
+  }
+
+  function downloadFile(name, text) {
+    const blob = new Blob([text], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "mlbb-matches-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  // After creating / joining / leaving a team: recalculate everything
+  function teamChanged(message) {
+    refreshLearned();
+    state.tab = "team";
+    render();
+    toast(message);
   }
 
   /* ---------------- 5. START ---------------- */

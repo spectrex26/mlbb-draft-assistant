@@ -27,6 +27,7 @@
   <script src="../js/logic/proAnalysis.js"></script>
   <script src="../js/logic/myTiers.js"></script>
   <script src="../js/logic/myComfort.js"></script>
+  <script src="../js/logic/team.js"></script>
   <script src="../js/logic/recommender.js"></script>
 
   <script>
@@ -213,6 +214,59 @@
           else localStorage.setItem("mlbbDraft.matches.v1", backup);
           if (tierBackup === null) localStorage.removeItem("mlbbDraft.myTiers.v1");
           else localStorage.setItem("mlbbDraft.myTiers.v1", tierBackup);
+          PA.reset();
+        }
+      });
+
+      section("Stage 9 – Team Mode");
+      safe("team", function () {
+        const T = MLBB.team, H = MLBB.matchHistory, PA = MLBB.proAnalysis;
+        const backupM = localStorage.getItem("mlbbDraft.matches.v1");
+        const backupT = localStorage.getItem("mlbbDraft.team.v1");
+        try {
+          H.clearAll(); T.leave(); PA.reset();
+          function match(n, team, ourSide, winner) {
+            const m = {
+              id: "tm_" + n, date: "2026-12-03", mode: "custom", winner: winner,
+              blue: { bans: [], picks: ["Tigreal", "Ling", "Pharsa", "Layla", "Chou"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) },
+              red: { bans: [], picks: ["Franco", "Fanny", "Eudora", "Miya", "Zilong"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) }
+            };
+            if (team) { m.team = team; m.ourSide = ourSide; }
+            return m;
+          }
+          // 2 public matches, then a team with 4 training matches (3 wins as blue)
+          H.addMatch(match(1, null, null, "red")); H.addMatch(match(2, null, null, "red"));
+          const t = T.create("Spectre Squad");
+          check("Create team gives a code like TM-XXXX-XXXX-XX (" + t.code + ")", T.isValidCode(t.code) && T.current().name === "Spectre Squad");
+          ["blue", "blue", "blue", "red"].forEach(function (w, i) { H.addMatch(match(10 + i, t.code, "blue", w)); });
+
+          PA.reset();
+          let s = PA.compute();
+          check("Team Mode uses ONLY the team's matches (4 team, 0 public)", s.teamGames === 4 && s.userGames === 0);
+          const teamWeight = PA.SETTINGS.TEAM_GAME_WEIGHT;
+          check("A team match counts like " + teamWeight + " pro games", teamWeight === 3);
+
+          const st = T.stats();
+          check("Team Stats: 3–1, 75% (from our side)", st.counted === 4 && st.wins === 3 && Math.round(st.winRate * 100) === 75);
+          check("Team Stats: hero table and best combos", st.heroes.length === 5 && st.bestPairs.length > 0);
+
+          const file = T.exportFile();
+          check("Team file contains only team matches", JSON.parse(file).matches.length === 4);
+
+          T.leave(); PA.reset();
+          s = PA.compute();
+          check("After leaving: public matches back, team matches hidden (2 public, 0 team)", s.userGames === 2 && s.teamGames === 0);
+
+          // A teammate on another device: import the file -> joins + gets the 4 matches
+          H.clearAll();
+          const imp = T.importFile(file);
+          check("Importing the team file joins the team and adds 4 matches", imp.ok && imp.added === 4 && T.current().code === t.code);
+          check("Importing again adds no duplicates", T.importFile(file).added === 0);
+          check("Wrong code is rejected", !T.join("hello").ok);
+          check("Lower-case code with spaces is accepted", T.isValidCode(t.code.toLowerCase().replace(/-/g, " ")));
+        } finally {
+          if (backupM === null) localStorage.removeItem("mlbbDraft.matches.v1"); else localStorage.setItem("mlbbDraft.matches.v1", backupM);
+          if (backupT === null) localStorage.removeItem("mlbbDraft.team.v1"); else localStorage.setItem("mlbbDraft.team.v1", backupT);
           PA.reset();
         }
       });

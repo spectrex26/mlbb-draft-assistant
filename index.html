@@ -36,6 +36,7 @@
     <!-- While drafting: which mode, and a button to go back to the start screen -->
     <div class="mode-summary draft-only">
       <span id="modeLabel"></span>
+      <span id="teamBadge" class="team-badge" hidden></span>
       <button class="btn btn-small" id="changeModeBtn" title="Choose another mode">⚙ Change mode</button>
     </div>
 
@@ -84,6 +85,7 @@
   <section class="card tabs-card">
     <div class="tabs" id="tabs">
       <button data-tab="meta">META Tier List</button>
+      <button data-tab="team">👥 Team</button>
       <button data-tab="history" class="active">Draft History</button>
       <button data-tab="log">Log Match Result</button>
       <button data-tab="data">Learning Data</button>
@@ -119,6 +121,7 @@
   <script src="js/logic/proAnalysis.js"></script>
   <script src="js/logic/myTiers.js"></script>
   <script src="js/logic/myComfort.js"></script>
+  <script src="js/logic/team.js"></script>
   <script src="js/logic/recommender.js"></script>
   <script src="js/ui/dom.js"></script>
   <script src="js/ui/draftBoard.js"></script>
@@ -126,6 +129,7 @@
   <script src="js/ui/insights.js"></script>
   <script src="js/ui/matchPanel.js"></script>
   <script src="js/ui/metaPanel.js"></script>
+  <script src="js/ui/teamPanel.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

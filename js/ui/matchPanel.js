@@ -15,7 +15,7 @@
   }
 
   /* ---------- Log Match Result tab ---------- */
-  function renderLogTab(container, draft, matches) {
+  function renderLogTab(container, draft, matches, team) {
     let formHtml;
     if (!E.isComplete(draft)) {
       formHtml =
@@ -30,6 +30,13 @@
       const picked = E.getTeam(draft, "blue").picks.concat(E.getTeam(draft, "red").picks);
       formHtml =
         '<form id="matchForm" class="match-form">' +
+          (team
+            ? '<div class="notice wide team-notice">👥 Saving as a <b>' + ui.escapeHtml(team.name) + '</b> training match — private to your team.</div>' +
+              '<fieldset class="winner-field"><legend>Your team played as</legend>' +
+                '<label class="win-blue"><input type="radio" name="ourSide" value="blue" required> Blue side</label>' +
+                '<label class="win-red"><input type="radio" name="ourSide" value="red"> Red side</label>' +
+              "</fieldset>"
+            : "") +
           '<fieldset class="winner-field"><legend>Who won?</legend>' +
             '<label class="win-blue"><input type="radio" name="winner" value="blue" required> Blue team</label>' +
             '<label class="win-red"><input type="radio" name="winner" value="red"> Red team</label>' +

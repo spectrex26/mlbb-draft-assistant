@@ -47,6 +47,7 @@ window.MLBB = window.MLBB || {};
     LATEST_PATCHES: 5,       // only use games played in the latest 5 patches (older META is ignored)
     COUNT_HOTFIXES: false,   // false: "2.2.16a"-style hotfixes don't count as a separate patch
     USER_GAME_WEIGHT: 2,     // one logged user match counts like 2 pro games
+    TEAM_GAME_WEIGHT: 3,     // Team Mode: one team training match counts like 3 pro games
     PRIOR_GAMES: 5,          // smoothing for win rates
     MIN_PAIR_GAMES: 6,       // a pair needs this many real games to count as a pattern
     MIN_TRIO_GAMES: 4,       // a trio needs this many real games
@@ -86,14 +87,18 @@ window.MLBB = window.MLBB || {};
     ((MLBB.proData && MLBB.proData.games) || []).forEach(function (g) {
       games.push({ time: toTime(g[0]), source: "pro", t1: g[2], t2: g[3], b1: g[4], b2: g[5], winner: g[6], factor: 1 });
     });
+    // Team Mode: ONLY this team's matches (x TEAM_GAME_WEIGHT), no public/personal ones.
+    // Normal mode: personal/public matches (x USER_GAME_WEIGHT), never any team's matches.
+    const team = MLBB.team ? MLBB.team.current() : null;
     const userMatches = MLBB.matchHistory ? MLBB.matchHistory.loadMatches() : [];
     userMatches.forEach(function (m) {
       if (!m.blue || !m.red || !m.date) return;
+      if (team ? m.team !== team.code : !!m.team) return;
       const ids = function (list) { return (list || []).map(function (p) { return typeof p === "object" ? p.heroId : p; }); };
       games.push({
-        time: toTime(m.date), source: "user",
+        time: toTime(m.date), source: team ? "team" : "user",
         t1: ids(m.blue.picks), t2: ids(m.red.picks), b1: ids(m.blue.bans), b2: ids(m.red.bans),
-        winner: m.winner === "blue" ? 1 : 2, factor: SETTINGS.USER_GAME_WEIGHT
+        winner: m.winner === "blue" ? 1 : 2, factor: team ? SETTINGS.TEAM_GAME_WEIGHT : SETTINGS.USER_GAME_WEIGHT
       });
     });
     const win = patchWindow();
@@ -135,14 +140,19 @@ window.MLBB = window.MLBB || {};
     if (cache) return cache;
     const games = readGames();
     const result = {
-      games: games.length, proGames: 0, userGames: 0, window: patchWindow(),
+      games: games.length, proGames: 0, userGames: 0, teamGames: 0, window: patchWindow(),
+      team: MLBB.team ? MLBB.team.current() : null,
       heroes: {}, pair: {}, trio: {}, vs: {},
       firstDate: null, lastDate: null, latestPatch: null, newPatches: []
     };
     cache = result;
     if (!games.length) return result;
 
-    games.forEach(function (g) { if (g.source === "pro") result.proGames++; else result.userGames++; });
+    games.forEach(function (g) {
+      if (g.source === "pro") result.proGames++;
+      else if (g.source === "team") result.teamGames++;
+      else result.userGames++;
+    });
     const times = games.map(function (g) { return g.time; });
     const lastTime = Math.max.apply(null, times);
     result.firstDate = new Date(Math.min.apply(null, times)).toISOString().slice(0, 10);
