@@ -171,7 +171,8 @@ window.MLBB = window.MLBB || {};
     hero(99,  "Paquito",        ["Fighter"],              ["EXP"],                  ["Pickoff", "Teamfight"],    "Physical", "Early", ["Burst", "Chase"],               [2, 1, 1, 2, 3, 2, 0, 0, 1]),
     hero(100, "Pharsa",         ["Mage"],                 ["Mid"],                  ["Teamfight"],               "Magic",    "Mid",   ["Poke", "Burst"],                [1, 0, 0, 2, 2, 0, 0, 3, 2]),
     hero(101, "Phoveus",        ["Fighter"],              ["EXP"],                  ["Teamfight"],               "Magic",    "Mid",   ["Burst", "Damage"],              [1, 2, 1, 2, 2, 1, 1, 0, 1], ["AntiDash"]),
-    hero(102, "Popol and Kupa", ["Marksman"],             ["Gold"],                 ["Pickoff", "Splitpush"],    "Physical", "Early", ["Push", "Crowd Control"],        [2, 0, 0, 0, 1, 0, 2, 1, 3]),
+    // Revamped in patch 2.2.23 (2026-11-11): rides Kupa (mobility + shield), airborne in Alpha Wolf form, traps immobilize
+    hero(102, "Popol and Kupa", ["Marksman"],             ["Gold"],                 ["Pickoff", "Splitpush"],    "Physical", "Early", ["Push", "Crowd Control"],        [3, 0, 1, 2, 1, 1, 2, 1, 3], [], true),
     hero(103, "Rafaela",        ["Support"],              ["Roam"],                 ["Teamfight"],               "Magic",    "Mid",   ["Regen", "Guard"],               [1, 0, 2, 1, 0, 0, 2, 1, 0]),
     hero(104, "Roger",          ["Fighter", "Marksman"],  ["Jungle"],               ["Pickoff"],                 "Physical", "Mid",   ["Chase", "Finisher"],            [1, 1, 1, 2, 3, 0, 0, 0, 1]),
     hero(105, "Ruby",           ["Fighter", "Tank"],      ["EXP", "Roam"],          ["Teamfight"],               "Physical", "Mid",   ["Crowd Control", "Regen"],       [3, 2, 3, 2, 1, 2, 1, 0, 0]),
