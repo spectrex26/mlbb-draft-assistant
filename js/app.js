@@ -26,7 +26,8 @@
     learned: null,
     tierFilter: "",       // My Tier List editor: role filter
     metaGroup: "role",    // META tier list grouped by "role" or "lane"
-    started: false        // false = start screen (choose mode + tier), true = drafting
+    started: false,       // false = start screen (choose mode + tier), true = drafting
+    showDone: false       // "Draft complete" dialog is open
   };
 
   // Restore the last draft after a page refresh
@@ -86,6 +87,31 @@
   function newDraft() {
     state.draft = E.createDraft(state.mode, state.options);
     state.selectedHeroId = null;
+    state.showDone = false;
+    save();
+    render();
+  }
+
+  // Open the "Log Match Result" form and bring it into view
+  function openSaveForm() {
+    state.showDone = false;
+    state.tab = "log";
+    render();
+    document.querySelector(".tabs-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    const first = document.querySelector('#matchForm input[name="winner"]');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  // Draft complete dialog: "save" / "later" / "practice" (just testing, never saved)
+  function answerDoneDialog(choice) {
+    state.showDone = false;
+    if (choice === "save") { openSaveForm(); return; }
+    if (choice === "practice") {
+      state.draft.practice = true;
+      toast("Practice draft — it won't be saved or used for learning.");
+    } else {
+      toast("OK! Tap “📝 Save result” at the bottom after your match.");
+    }
     save();
     render();
   }
@@ -98,7 +124,8 @@
     toast(result.action.team.toUpperCase() + (result.action.type === "ban" ? " banned " : " picked ") + h.name +
       (result.action.lane ? " → " + result.action.lane : ""));
     state.selectedHeroId = null;
-    if (E.isComplete(state.draft)) state.tab = "log";
+    // Last ban/pick done: ask clearly whether to save the result (new users may miss the tab)
+    if (E.isComplete(state.draft)) { state.tab = "log"; state.showDone = true; }
     save();
     render();
   }
@@ -106,6 +133,7 @@
   function undo() {
     const removed = E.undo(state.draft);
     if (!removed) { toast("Nothing to undo.", true); return; }
+    state.showDone = false;
     toast("Undid " + removed.type + " of " + MLBB.heroById[removed.heroId].name);
     save();
     render();
@@ -119,6 +147,7 @@
     // Start screen first (choose mode + tier); the draft screen only after "Start"
     document.body.classList.toggle("is-setup", !state.started);
     if (!state.started) {
+      MLBB.insights.renderDoneDialog($("doneDialog"), false);
       MLBB.draftBoard.renderSetup($("setupScreen"), state.mode, state.options);
       return;
     }
@@ -180,9 +209,11 @@
       result: selectedResult,
       available: selected ? E.isHeroAvailable(draft, selected.id) : false,
       draftDone: !step,
+      practice: !!draft.practice,
       stepTeam: step ? step.team : null,
       stepType: step ? step.type : null
     });
+    MLBB.insights.renderDoneDialog($("doneDialog"), state.showDone && !step && !draft.practice);
 
     MLBB.insights.renderAnalysis($("analysisCard"), draft, state.learned);
     renderTab();
@@ -283,7 +314,22 @@
     // Action bar at the bottom: lock in, or clear the selection
     $("actionBar").addEventListener("click", function (e) {
       if (e.target.id === "lockBtn") { lockIn(Number(e.target.dataset.hero)); return; }
-      if (e.target.id === "clearSelBtn") { state.selectedHeroId = null; render(); }
+      if (e.target.id === "clearSelBtn") { state.selectedHeroId = null; render(); return; }
+      if (e.target.id === "openSaveBtn") { openSaveForm(); return; }
+      if (e.target.id === "newDraftBtn") {
+        if (!state.draft.practice && !confirm("Start a new draft? This draft's result has not been saved.")) return;
+        newDraft();
+        window.scrollTo(0, 0);
+      }
+    });
+
+    // "Draft complete" dialog buttons (Esc = save later)
+    $("doneDialog").addEventListener("click", function (e) {
+      const btn = e.target.closest("[data-done]");
+      if (btn) answerDoneDialog(btn.dataset.done);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && state.showDone) answerDoneDialog("later");
     });
     $("recommendCard").addEventListener("change", function (e) {
       if (e.target.id === "adviseSelect") { state.advise = e.target.value; save(); render(); }
@@ -351,6 +397,7 @@
         HIST.deleteMatch(del.dataset.delete);
         refreshLearned(); render(); toast("Match deleted.");
       }
+      if (e.target.id === "unmarkPracticeBtn") { state.draft.practice = false; save(); renderTab(); render(); return; }
       if (e.target.id === "exportBtn") exportData();
       if (e.target.id === "clearDataBtn") {
         if (!confirm("Delete ALL logged matches? Export a backup first if you want to keep them. This cannot be undone.")) return;

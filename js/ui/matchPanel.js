@@ -21,6 +21,11 @@
       formHtml =
         '<div class="notice">Finish the draft first — the picks and bans are saved together with the result.<br>' +
         "<b>Logging an old match?</b> Choose <b>Custom</b> mode with <b>0 bans</b> (or the real number of bans), enter both teams' heroes, then come back here.</div>";
+    } else if (draft.practice) {
+      // Marked "just testing": nothing is saved, so the statistics stay clean
+      formHtml =
+        '<div class="notice">🧪 This draft is marked as <b>practice</b>, so it will <b>not</b> be saved or used for learning.<br>' +
+        'Did you actually play it? <button class="btn btn-small" id="unmarkPracticeBtn">It was a real match — log the result</button></div>';
     } else {
       const picked = E.getTeam(draft, "blue").picks.concat(E.getTeam(draft, "red").picks);
       formHtml =
@@ -37,6 +42,9 @@
           "</select></label>" +
           '<label>Patch / season<input type="text" name="patch" maxlength="20" placeholder="optional"></label>' +
           '<label class="wide">Notes<textarea name="notes" maxlength="300" rows="2" placeholder="optional — e.g. lost Lord at 12 min"></textarea></label>' +
+          // Required tick box so test drafts are never saved by accident
+          '<label class="wide real-check"><span><input type="checkbox" name="realMatch" required> ' +
+            "I really played this match (it's not a test). Saved matches teach the suggestions.</span></label>" +
           '<button class="btn btn-primary" type="submit">Save match result</button>' +
         "</form>";
     }

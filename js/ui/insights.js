@@ -87,12 +87,34 @@
              : '<p class="muted small">No more picks. See the team analysis below, then log the result after your match.</p>');
   }
 
+  /* ---------- "Draft complete" dialog: save / later / just testing ---------- */
+  function renderDoneDialog(container, show) {
+    container.hidden = !show;
+    if (!show) { container.innerHTML = ""; return; }
+    container.innerHTML =
+      '<div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="doneTitle">' +
+        '<h2 id="doneTitle">DRAFT COMPLETE</h2>' +
+        '<p>Is this a <b>real match</b> you are going to play?<br>' +
+        '<span class="muted small">Only saved results are used to learn combos and META. Test drafts are never saved.</span></p>' +
+        '<div class="modal-actions">' +
+          '<button class="btn btn-primary" data-done="save">📝 Yes — save the result now</button>' +
+          '<button class="btn" data-done="later">⏳ Yes — I\'ll save it after the match</button>' +
+          '<button class="btn" data-done="practice">🧪 No — just testing, don\'t save</button>' +
+        "</div>" +
+      "</div>";
+  }
+
   /* ---------- Always-visible action bar (bottom of the screen) ---------- */
   function renderActionBar(container, info) {
     const h = info.hero;
     let html;
-    if (info.draftDone) {
-      html = '<span class="ab-text">Draft complete — check the analysis, then log the result.</span>';
+    if (info.draftDone && info.practice) {
+      html = '<span class="ab-text">🧪 Practice draft — not saved, not used for learning.</span>' +
+        '<button class="btn" id="newDraftBtn">New draft</button>';
+    } else if (info.draftDone) {
+      html = '<span class="ab-text">✅ Draft complete. Played the match? Save who won so the suggestions learn.</span>' +
+        '<button class="btn btn-primary" id="openSaveBtn">📝 Save result</button>' +
+        '<button class="btn" id="newDraftBtn">New draft</button>';
     } else if (!h) {
       html = '<span class="ab-text"><b class="c-' + info.stepTeam + '">' + TEAM[info.stepTeam] + " " + info.stepType.toUpperCase() +
         "</b> · tap a hero or a suggestion</span>";
@@ -255,6 +277,7 @@
     renderRecommendations: renderRecommendations,
     renderSelected: renderSelected,
     renderActionBar: renderActionBar,
+    renderDoneDialog: renderDoneDialog,
     renderAnalysis: renderAnalysis
   };
 })();

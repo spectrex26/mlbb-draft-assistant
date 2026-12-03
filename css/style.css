@@ -757,3 +757,26 @@ body {
 .install-btn[hidden] { display: none; }
 .mode-summary { order: 3; }
 .top-actions { order: 4; }
+
+/* ---- "Draft complete" dialog ---- */
+.modal {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px;
+  background: rgba(2, 5, 13, .72); backdrop-filter: blur(3px);
+}
+.modal[hidden] { display: none; }
+.modal-box {
+  width: 100%; max-width: 460px; text-align: center; padding: 24px 20px;
+  background: linear-gradient(180deg, rgba(20, 42, 86, .98), rgba(6, 14, 34, .99));
+  border: 1px solid var(--gold); border-radius: 14px; box-shadow: 0 0 40px rgba(240, 201, 106, .3);
+  animation: pop .18s ease-out;
+}
+@keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-box h2 {
+  font-size: 26px; margin-bottom: 10px;
+  background: linear-gradient(180deg, #fff3c4, #f0c96a 45%, #b9862a); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.modal-box p { line-height: 1.6; margin: 0 0 16px; }
+.modal-actions { display: flex; flex-direction: column; gap: 8px; }
+.modal-actions .btn { justify-content: center; padding: 12px; font-size: 15px; }
+.real-check span { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+.real-check input { width: 18px; height: 18px; }
