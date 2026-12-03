@@ -77,6 +77,7 @@
   <!-- ============ TABS: history, match log, learning, help ============ -->
   <section class="card tabs-card">
     <div class="tabs" id="tabs">
+      <button data-tab="meta">META Tier List</button>
       <button data-tab="history" class="active">Draft History</button>
       <button data-tab="log">Log Match Result</button>
       <button data-tab="data">Learning Data</button>
@@ -86,7 +87,9 @@
   </section>
 
   <footer class="footer">
-    Fan-made tool · Not affiliated with Moonton · Hero ratings are strategic estimates — update <code>js/data/heroes.js</code> after balance patches.
+    Fan-made tool · Not affiliated with Moonton · Hero ratings are strategic estimates — update <code>js/data/heroes.js</code> after balance patches.<br>
+    Pro match and patch data from <a href="https://liquipedia.net/mobilelegends" target="_blank" rel="noopener">Liquipedia</a>, licensed under
+    <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC-BY-SA 3.0</a>.
   </footer>
 
   <div class="toast" id="toast" role="status"></div>
@@ -95,15 +98,19 @@
   <script src="js/data/heroes.js"></script>
   <script src="js/data/draftModes.js"></script>
   <script src="js/data/rules.js"></script>
+  <script src="js/data/proMatches.js"></script>
+  <script src="js/data/patches.js"></script>
   <script src="js/logic/draftEngine.js"></script>
   <script src="js/logic/teamAnalysis.js"></script>
   <script src="js/logic/matchHistory.js"></script>
+  <script src="js/logic/proAnalysis.js"></script>
   <script src="js/logic/recommender.js"></script>
   <script src="js/ui/dom.js"></script>
   <script src="js/ui/draftBoard.js"></script>
   <script src="js/ui/heroGrid.js"></script>
   <script src="js/ui/insights.js"></script>
   <script src="js/ui/matchPanel.js"></script>
+  <script src="js/ui/metaPanel.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

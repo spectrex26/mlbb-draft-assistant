@@ -19,9 +19,12 @@
   <script src="../js/data/heroes.js"></script>
   <script src="../js/data/draftModes.js"></script>
   <script src="../js/data/rules.js"></script>
+  <script src="../js/data/proMatches.js"></script>
+  <script src="../js/data/patches.js"></script>
   <script src="../js/logic/draftEngine.js"></script>
   <script src="../js/logic/teamAnalysis.js"></script>
   <script src="../js/logic/matchHistory.js"></script>
+  <script src="../js/logic/proAnalysis.js"></script>
   <script src="../js/logic/recommender.js"></script>
 
   <script>
@@ -40,7 +43,7 @@
       section("Stage 4 – Scoring rules");
       safe("scoring", function () {
         const W = MLBB.rules.WEIGHTS;
-        check("Weights add up to 100", W.counter + W.synergy + W.lane + W.composition + W.powerSpike + W.strategy === 100);
+        check("Weights add up to 100", W.counter + W.synergy + W.lane + W.composition + W.powerSpike + W.strategy + W.proMeta === 100);
 
         const empty = E.createDraft("tournament", {});
         const recs = REC.recommendPicks(empty, "blue", null);
@@ -60,7 +63,7 @@
         // Lane fit
         const ctx = REC.buildContext(d, "blue", null);
         check("Roam-only hero gets 0 lane points when Roam is taken", part(REC.scoreHero(id("Franco"), ctx), "lane").points === 0);
-        check("Hero whose main lane is open gets 20 lane points", part(REC.scoreHero(id("Layla"), ctx), "lane").points === 20);
+        check("Hero whose main lane is open gets full lane points (" + W.lane + ")", part(REC.scoreHero(id("Layla"), ctx), "lane").points === W.lane);
 
         // Counter: vs mobile assassins, Khufra (AntiDash, CC) should beat Layla
         const d2 = draftWith([], ["Gusion", "Fanny", "Lancelot"]);
@@ -72,8 +75,9 @@
         // Strategy triangle: enemy all Teamfight -> Pickoff hero gets 10, Splitpush hero gets 1
         const d3 = draftWith([], ["Tigreal", "Estes", "Pharsa"]);
         const c3 = REC.buildContext(d3, "blue", null);
-        check("Pickoff hero counters Teamfight enemy (10/10)", part(REC.scoreHero(id("Saber"), c3), "strategy").points === 10);
-        check("Splitpush hero is countered by Teamfight enemy (1/10)", part(REC.scoreHero(id("Sun"), c3), "strategy").points === 1);
+        check("Pickoff hero counters Teamfight enemy (full strategy points)", part(REC.scoreHero(id("Saber"), c3), "strategy").points === W.strategy);
+        check("Splitpush hero is countered by Teamfight enemy (10% of strategy points)",
+          part(REC.scoreHero(id("Sun"), c3), "strategy").points === Math.round(W.strategy * 0.1 * 10) / 10);
 
         // Composition: team of 3 physical -> magic hero fills damage gap
         const d4 = draftWith(["Tigreal", "Ling", "Layla"], []);
@@ -92,6 +96,43 @@
         // Ban suggestions are the enemy's best picks
         const bans = REC.recommendBans(E.createDraft("tournament", {}), "blue", null);
         check("Ban suggestions return heroes", bans.length === 133);
+      });
+
+      section("Stage 6 – Pro match data, patches & META tiers");
+      safe("pro", function () {
+        const PA = MLBB.proAnalysis, games = MLBB.proData.games;
+        check("Pro data loaded (" + games.length + " games)", games.length >= 2000);
+        const badIds = games.filter(function (g) {
+          return g[2].concat(g[3], g[4], g[5]).some(function (hid) { return !MLBB.heroById[hid]; }) || g[2].length !== 5 || g[3].length !== 5;
+        });
+        check("Every pro game has 5+5 valid heroes", badIds.length === 0, badIds.length + " bad games");
+        check("Every pro game has a winner 1 or 2", games.every(function (g) { return g[6] === 1 || g[6] === 2; }));
+        const dates = MLBB.patches.map(function (p) { return p.release; });
+        check("Patches are sorted oldest → newest", dates.join() === dates.slice().sort().join());
+
+        const all = PA.compute("ALL"), my = PA.compute("MY");
+        check("Region filter works (MY " + my.games + " < ALL " + all.games + ")", my.games > 0 && my.games < all.games);
+        const st = Object.values(all.heroes);
+        check("Pick/ban/presence rates are between 0 and 1", st.every(function (s) { return s.presence >= 0 && s.presence <= 1 && s.pickRate <= 1; }));
+        check("META scores are between 0 and 100", st.every(function (s) { return s.metaScore >= 0 && s.metaScore <= 100; }));
+        check("A patch the data hasn't absorbed is detected (" + all.newPatches.map(function (p) { return p.name; }).join(",") + ")", all.newPatches.length >= 1);
+        const changed = st.filter(function (s) { return s.patchChange; });
+        check("Buffed heroes get +8 and nerfed heroes −8 prediction",
+          changed.every(function (s) { return s.patchPoints === PA.SETTINGS.PATCH_PREDICTION[s.patchChange.type]; }) && changed.length > 0);
+
+        const tl = PA.tierList("ALL", "role");
+        const tankCount = MLBB.heroes.filter(function (h) { return h.roles.indexOf("Tank") !== -1; }).length;
+        const listed = tl.Tank.reduce(function (n, t) { return n + t.heroes.length; }, 0);
+        check("Tier list puts every Tank in exactly one tier (" + listed + "/" + tankCount + ")", listed === tankCount);
+        check("Tiers go S, A, B, C, D, E, F", tl.Tank.map(function (t) { return t.tier; }).join("") === "SABCDEF");
+        const sMin = Math.min.apply(null, tl.Tank[0].heroes.map(function (s) { return s.metaScore; }));
+        const fMax = Math.max.apply(null, tl.Tank[6].heroes.map(function (s) { return s.metaScore; }));
+        check("S-tier heroes score higher than F-tier heroes", sMin >= fMax, sMin + " vs " + fMax);
+
+        const r = REC.scoreHero(id("Freya"), REC.buildContext(E.createDraft("tournament", {}), "blue", null, "ALL"));
+        const pm = part(r, "proMeta");
+        check("Recommendation includes a 'Pro meta' part worth " + MLBB.rules.WEIGHTS.proMeta, pm && pm.max === MLBB.rules.WEIGHTS.proMeta);
+        check("Pro meta explains itself with tier and rates", pm && /Tier [SABCDEF]/.test(pm.reasons[0]));
       });
 
       section("Stage 5 – Match history & learning");

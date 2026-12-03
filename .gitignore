@@ -1,5 +1,6 @@
 # Files that should NOT be uploaded to GitHub
 .claude/
+tools/output/
 *.log
 Thumbs.db
 desktop.ini

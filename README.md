@@ -53,15 +53,44 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 
 | Part | Max | Meaning |
 |---|---|---|
-| Counter | 25 | matchup vs each enemy pick (lane opponent counts double); blind-pick safety before enemy picks |
-| Synergy | 20 | combos with your picks (initiator + burst, peel + late carry, CC chains…) |
-| Lane fit | 20 | 20 main lane open · 14 other lane open · 0 no lane |
-| Composition | 15 | damage mix 5, frontline 4, CC 3, engage 2, sustain 1 |
-| Power spike | 10 | matches team timing (7) + spikes before the enemy (3) |
-| Strategy | 10 | Teamfight › Splitpush › Pickoff › Teamfight |
+| Counter | 22 | matchup vs each enemy pick (lane opponent counts double); blind-pick safety before enemy picks |
+| Synergy | 17 | combos with your picks (initiator + burst, peel + late carry, CC chains…) |
+| Lane fit | 18 | full if main lane open · 70% other lane open · 0 no lane |
+| Composition | 13 | damage mix, frontline, CC, engage, sustain |
+| Power spike | 8 | matches team timing + spikes before the enemy |
+| Strategy | 8 | Teamfight › Splitpush › Pickoff › Teamfight |
+| Pro meta | 14 | META score from pro games + pro win rate with allies / vs enemies |
 | Match data | ±5 | only after 3+ logged games for that hero |
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
+
+## Pro match data & META tier list
+
+The app learns from ~2,300 professional games (MPL Indonesia, Philippines, Malaysia, Singapore,
+Cambodia, MENA, MTC Türkiye, M7 and MSC 2026) and 18 patches, all from
+[Liquipedia](https://liquipedia.net/mobilelegends) (CC-BY-SA 3.0).
+
+- **Pro meta** (14 of the 100 points): hero's META score + pro win rate with your allies + vs the enemy picks.
+- **META Tier List tab**: S–F tiers per role or lane, per region. Formula is in `js/logic/proAnalysis.js`.
+- Recent games count more (half weight every 90 days). Games played before a hero's buff/nerf count less.
+- Patches released in the last 21 days of data are "predicted": buff +8, nerf −8, revamp +4.
+
+### Refreshing the pro data (e.g. after a new MPL season or patch)
+
+1. To add a new season, edit the `$Tournaments` list at the top of `tools\fetch-pro-matches.ps1`.
+2. Run (takes about a minute, it waits 2 s between requests as Liquipedia asks):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\fetch-pro-matches.ps1
+```
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\build-pro-data.ps1
+```
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\fetch-patches.ps1
+```
+3. If the build reports an "unknown hero code", add it to `$Aliases` in `tools\build-pro-data.ps1`.
+4. Open `tests/tests.html`, check everything is green, then publish (see below).
 
 ## Learning from matches
 

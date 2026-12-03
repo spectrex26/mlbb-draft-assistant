@@ -23,7 +23,9 @@
     sortBy: "name",
     advise: "auto",       // "auto" | "blue" | "red"
     tab: "history",
-    learned: null
+    learned: null,
+    proRegion: "ALL",     // which pro region the "Pro meta" part learns from
+    metaGroup: "role"     // META tier list grouped by "role" or "lane"
   };
 
   // Restore the last draft after a page refresh
@@ -34,6 +36,7 @@
         state.mode = saved.mode;
         state.options = Object.assign(state.options, saved.options);
         state.advise = saved.advise || "auto";
+        state.proRegion = saved.proRegion || "ALL";
         state.draft = saved.draft;
         // Rebuild the sequence in case draftModes.js was changed
         state.draft.sequence = MLBB.draftModes.buildSequence(state.mode, state.options);
@@ -47,7 +50,7 @@
 
   function save() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      mode: state.mode, options: state.options, advise: state.advise, draft: state.draft
+      mode: state.mode, options: state.options, advise: state.advise, draft: state.draft, proRegion: state.proRegion
     }));
   }
 
@@ -122,8 +125,8 @@
     // Scores for the advised team (used by grid badges, recommendations, details)
     const target = adviceTarget();
     let results = [];
-    if (target.kind === "ban") results = REC.recommendBans(draft, target.team, state.learned);
-    else if (target.kind === "pick") results = REC.recommendPicks(draft, target.team, state.learned);
+    if (target.kind === "ban") results = REC.recommendBans(draft, target.team, state.learned, state.proRegion);
+    else if (target.kind === "pick") results = REC.recommendPicks(draft, target.team, state.learned, state.proRegion);
     const scoreMap = {};
     results.forEach(function (r) { scoreMap[r.heroId] = r; });
 
@@ -131,7 +134,8 @@
 
     MLBB.insights.renderRecommendations($("recommendCard"), {
       draft: draft, team: target.team, kind: target.kind, results: results,
-      adviseSetting: state.advise, learnedCount: state.learned ? state.learned.totalMatches : 0
+      adviseSetting: state.advise, learnedCount: state.learned ? state.learned.totalMatches : 0,
+      proRegion: state.proRegion
     });
 
     // Selected hero: score it even if it's not available (for information)
@@ -139,7 +143,7 @@
     let selectedResult = selected ? scoreMap[selected.id] : null;
     if (selected && !selectedResult && target.kind !== "done") {
       const forTeam = target.kind === "ban" ? (target.team === "blue" ? "red" : "blue") : target.team;
-      const ctx = REC.buildContext(draft, forTeam, state.learned);
+      const ctx = REC.buildContext(draft, forTeam, state.learned, state.proRegion);
       if (ctx.openLanes.length) selectedResult = REC.scoreHero(selected.id, ctx);
     }
     MLBB.insights.renderSelected($("selectedCard"), {
@@ -150,7 +154,9 @@
       available: selected ? E.isHeroAvailable(draft, selected.id) : false,
       draftDone: !step,
       stepTeam: step ? step.team : null,
-      stepType: step ? step.type : null
+      stepType: step ? step.type : null,
+      proStats: selected && MLBB.proAnalysis.hasData() ? MLBB.proAnalysis.compute(state.proRegion).heroes[selected.id] : null,
+      proTier: selected && MLBB.proAnalysis.hasData() ? MLBB.proAnalysis.heroTier(selected.id, state.proRegion) : null
     });
 
     MLBB.insights.renderAnalysis($("analysisCard"), draft, state.learned);
@@ -167,6 +173,7 @@
     if (state.tab === "history") MLBB.draftBoard.renderHistory(body, state.draft);
     else if (state.tab === "log") MLBB.matchPanel.renderLogTab(body, state.draft, HIST.loadMatches());
     else if (state.tab === "data") MLBB.matchPanel.renderDataTab(body, HIST.loadMatches(), state.learned);
+    else if (state.tab === "meta") MLBB.metaPanel.renderMetaTab(body, state.proRegion, state.metaGroup);
     else MLBB.matchPanel.renderHelpTab(body);
   }
 
@@ -234,6 +241,7 @@
     });
     $("recommendCard").addEventListener("change", function (e) {
       if (e.target.id === "adviseSelect") { state.advise = e.target.value; save(); render(); }
+      if (e.target.id === "recRegionSelect") { state.proRegion = e.target.value; save(); render(); }
     });
 
     // Lock-in button in the hero details card
@@ -270,6 +278,16 @@
       saveMatchFromForm(e.target);
     });
     $("tabBody").addEventListener("click", function (e) {
+      // META tier list: group switch and hero click
+      const groupBtn = e.target.closest("[data-group]");
+      if (groupBtn) { state.metaGroup = groupBtn.dataset.group; renderTab(); return; }
+      const metaHero = e.target.closest(".meta-hero[data-hero]");
+      if (metaHero) {
+        state.selectedHeroId = Number(metaHero.dataset.hero);
+        render();
+        $("selectedCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       const del = e.target.closest("[data-delete]");
       if (del) {
         if (!confirm("Delete this match? This cannot be undone.")) return;
@@ -283,6 +301,7 @@
       }
     });
     $("tabBody").addEventListener("change", function (e) {
+      if (e.target.id === "metaRegionSelect") { state.proRegion = e.target.value; save(); render(); return; }
       if (e.target.id !== "importInput" || !e.target.files[0]) return;
       const reader = new FileReader();
       reader.onload = function () {

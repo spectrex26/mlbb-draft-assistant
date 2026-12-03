@@ -3,9 +3,10 @@
    ---------------------------------------------------------------------
    Gives every available hero a score from 0 to 100 for one team.
 
-   SCORE = Counter (25) + Synergy (20) + Lane fit (20)
-         + Composition (15) + Power spike (10) + Strategy (10)
+   SCORE = Counter (22) + Synergy (17) + Lane fit (18) + Composition (13)
+         + Power spike (8) + Strategy (8) + Pro meta (14)
          + Match data bonus (-5 to +5, only when enough matches are logged)
+   (weights live in js/data/rules.js)
 
    Colour:  70+ GREEN (strong)   50-69 YELLOW (situational)   <50 RED (weak)
 
@@ -175,14 +176,14 @@ window.MLBB = window.MLBB || {};
   function scoreLane(hero, ctx) {
     const P = R.LANE_POINTS;
     if (ctx.openLanes.indexOf(hero.lanes[0]) !== -1) {
-      return { points: P.mainLane, max: W.lane, reasons: ["Fills the open " + hero.lanes[0] + " lane (main lane)"] };
+      return { points: P.mainLane, max: 20, reasons: ["Fills the open " + hero.lanes[0] + " lane (main lane)"] };
     }
     const other = hero.lanes.find(function (l) { return ctx.openLanes.indexOf(l) !== -1; });
     if (other) {
-      return { points: P.otherLane, max: W.lane, reasons: ["Can play the open " + other + " lane (not main lane " + hero.lanes[0] + ")"] };
+      return { points: P.otherLane, max: 20, reasons: ["Can play the open " + other + " lane (not main lane " + hero.lanes[0] + ")"] };
     }
     return {
-      points: P.noLane, max: W.lane,
+      points: P.noLane, max: 20,
       reasons: ["– All of " + hero.name + "'s lanes (" + hero.lanes.join(", ") + ") are taken. Open: " + ctx.openLanes.join(", ")]
     };
   }
@@ -191,7 +192,7 @@ window.MLBB = window.MLBB || {};
   function scoreComposition(hero, ctx) {
     const C = R.COMPOSITION;
     const team = ctx.allyAnalysis;
-    const max = W.composition;
+    const max = 15; // written on a /15 scale, resized to WEIGHTS.composition in scoreHero
     if (!team.count) return { points: max / 2, max: max, reasons: ["First pick — composition is still open"] };
 
     let points = 0;
@@ -260,13 +261,13 @@ window.MLBB = window.MLBB || {};
       else { points += 0.5; reasons.push("– Enemy spikes earlier — play safe early"); }
     } else points += 1.5;
 
-    return { points: points, max: W.powerSpike, reasons: reasons };
+    return { points: points, max: 10, reasons: reasons }; // resized in scoreHero
   }
 
   // 6. STRATEGY (10) — the triangle: TF > Splitpush > Pickoff > TF
   function scoreStrategy(hero, ctx) {
     const C = R.STRATEGY_COUNTERS;
-    const max = W.strategy;
+    const max = 10; // resized to WEIGHTS.strategy in scoreHero
     const H = hero.playstyles[0];
     const enemyStyle = ctx.enemyAnalysis.mainStyle;
     const allyStyle = ctx.allyAnalysis.mainStyle;
@@ -282,6 +283,51 @@ window.MLBB = window.MLBB || {};
       return { points: 7, max: max, reasons: ["+ Fits the team's " + allyStyle + " plan (no enemy strategy yet)"] };
     }
     return { points: 5, max: max, reasons: ["No enemy strategy yet — neutral"] };
+  }
+
+  // 7. PRO META (14) = META score (8) + pro win rate with allies (3) + pro win rate vs enemies (3)
+  function scoreProMeta(hero, ctx) {
+    const P = R.PRO_META;
+    const max = W.proMeta;
+    const PA = MLBB.proAnalysis;
+    if (!PA || !PA.hasData()) return { points: max / 2, max: max, reasons: ["No pro match data loaded — neutral"] };
+
+    const stats = PA.compute(ctx.proRegion);
+    const s = stats.heroes[hero.id];
+    const reasons = [];
+    const regionName = ctx.proRegion === "ALL" ? "all regions" : (MLBB.proData.regions[ctx.proRegion] || ctx.proRegion);
+
+    // (a) META strength
+    let points = P.meta * s.metaScore / 100;
+    const tier = PA.heroTier(hero.id, ctx.proRegion);
+    reasons.push((s.metaScore >= 50 ? "+ " : "") + "Tier " + tier + " " + hero.roles[0] + " in pro play (" + regionName + "): META " +
+      s.metaScore + "/100 · pick " + pct(s.pickRate) + " · ban " + pct(s.banRate) + " · win " + pct(s.winRate) +
+      (s.lowData ? " (few pro games)" : ""));
+    if (s.patchChange) reasons.push((s.patchPoints >= 0 ? "+ " : "– ") + s.patchChange.type + " in latest patch " + s.patchChange.patch);
+
+    // (b) pro synergy with picked allies, (c) pro results vs picked enemies
+    function fromStats(list, label) {
+      const found = list.filter(function (x) { return x.s; });
+      if (!found.length) return { points: null };
+      const avg = found.reduce(function (sum, x) { return sum + x.s.rate; }, 0) / found.length;
+      const best = found.slice().sort(function (a, b) { return Math.abs(b.s.rate - 0.5) - Math.abs(a.s.rate - 0.5); })[0];
+      return {
+        value: clamp((avg - 0.4) / 0.2, 0, 1),
+        text: label(best) + " won " + Math.round(best.s.wins) + "/" + Math.round(best.s.games) + " weighted pro games"
+      };
+    }
+
+    const syn = fromStats(ctx.allies.map(function (a) { return { other: a.hero, s: PA.pair(hero.id, a.hero.id, ctx.proRegion) }; }),
+      function (b) { return hero.name + " + " + b.other.name; });
+    if (syn.points === null) points += P.proSynergy / 2;
+    else { points += P.proSynergy * syn.value; reasons.push((syn.value >= 0.5 ? "+ " : "– ") + syn.text); }
+
+    const ctr = fromStats(ctx.enemies.map(function (e) { return { other: e.hero, s: PA.vs(hero.id, e.hero.id, ctx.proRegion) }; }),
+      function (b) { return hero.name + " vs " + b.other.name; });
+    if (ctr.points === null) points += P.proCounter / 2;
+    else { points += P.proCounter * ctr.value; reasons.push((ctr.value >= 0.5 ? "+ " : "– ") + ctr.text); }
+
+    return { points: points, max: max, reasons: reasons };
   }
 
   // Bonus: overall hero win rate from logged matches (-5 to +5)
@@ -300,7 +346,8 @@ window.MLBB = window.MLBB || {};
   /* ================= PUBLIC FUNCTIONS ================= */
 
   // Build everything the scoring parts need to know about the draft, once.
-  function buildContext(draft, team, learned) {
+  // proRegion: "ALL" or a region code like "MY" (which pro games to learn from)
+  function buildContext(draft, team, learned, proRegion) {
     const enemyTeam = team === "blue" ? "red" : "blue";
     const mine = E.getTeam(draft, team).picks;
     const theirs = E.getTeam(draft, enemyTeam).picks;
@@ -314,7 +361,8 @@ window.MLBB = window.MLBB || {};
       enemyAnalysis: MLBB.teamAnalysis.analyzeTeam(theirs.map(function (p) { return p.heroId; })),
       // Heroes nobody has banned or picked yet (used for blind-pick scoring)
       pool: MLBB.heroes.filter(function (h) { return E.isHeroAvailable(draft, h.id); }),
-      learned: learned && learned.totalMatches ? learned : null
+      learned: learned && learned.totalMatches ? learned : null,
+      proRegion: proRegion || "ALL"
     };
   }
 
@@ -333,8 +381,16 @@ window.MLBB = window.MLBB || {};
       Object.assign({ key: "lane", label: "Lane fit" }, scoreLane(hero, ctx)),
       Object.assign({ key: "composition", label: "Composition" }, scoreComposition(hero, ctx)),
       Object.assign({ key: "powerSpike", label: "Power spike" }, scorePowerSpike(hero, ctx)),
-      Object.assign({ key: "strategy", label: "Strategy" }, scoreStrategy(hero, ctx))
+      Object.assign({ key: "strategy", label: "Strategy" }, scoreStrategy(hero, ctx)),
+      Object.assign({ key: "proMeta", label: "Pro meta" }, scoreProMeta(hero, ctx))
     ];
+
+    // Resize each part to its weight, e.g. lane 20/20 -> 18/18 (see WEIGHTS in rules.js)
+    parts.forEach(function (p) {
+      const target = W[p.key];
+      if (target && p.max !== target) { p.points = p.points * target / p.max; p.max = target; }
+    });
+
     const data = scoreMatchData(hero, ctx);
     if (data) parts.push(Object.assign({ key: "data", label: "Match data" }, data));
 
@@ -345,8 +401,8 @@ window.MLBB = window.MLBB || {};
   }
 
   // Score all available heroes for a team, best first
-  function recommendPicks(draft, team, learned) {
-    const ctx = buildContext(draft, team, learned);
+  function recommendPicks(draft, team, learned, proRegion) {
+    const ctx = buildContext(draft, team, learned, proRegion);
     if (!ctx.openLanes.length) return [];
     return MLBB.heroes
       .filter(function (h) { return E.isHeroAvailable(draft, h.id); })
@@ -356,9 +412,9 @@ window.MLBB = window.MLBB || {};
 
   /* Ban suggestions for `team` = the heroes that would score highest
      for the OPPONENT. Banning them removes the enemy's best options.   */
-  function recommendBans(draft, team, learned) {
+  function recommendBans(draft, team, learned, proRegion) {
     const enemy = team === "blue" ? "red" : "blue";
-    return recommendPicks(draft, enemy, learned);
+    return recommendPicks(draft, enemy, learned, proRegion);
   }
 
   MLBB.recommender = {

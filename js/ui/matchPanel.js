@@ -100,10 +100,14 @@
       '<table class="data-table"><thead><tr><th>Part</th><th>Max</th><th>How it is calculated</th></tr></thead><tbody>' +
       "<tr><td>Counter</td><td>" + W.counter + "</td><td>Each enemy pick gets a matchup value from −1 to +1 (counter rules such as anti-dash vs mobile heroes, plus the strategy triangle). The lane opponent counts double. Score = " + W.counter / 2 + " + " + W.counter / 2 + " × average. <i>Before the enemy picks</i>, it measures blind-pick safety: the average matchup against every hero still available.</td></tr>" +
       "<tr><td>Synergy</td><td>" + W.synergy + "</td><td>Each ally pair starts at 0.4 and gains points for combos (initiator + burst, peel + late carry, CC chains…). Score = " + W.synergy + " × average pair value. <i>Before you have allies</i>, it uses the average combo value with every available hero.</td></tr>" +
-      "<tr><td>Lane fit</td><td>" + W.lane + "</td><td>20 if the hero's main lane is open, 14 if another of its lanes is open, 0 if all its lanes are taken.</td></tr>" +
-      "<tr><td>Composition</td><td>" + W.composition + "</td><td>Damage mix (5), frontline (4), crowd control (3), engage (2), sustain (1). Full points when the hero fixes a gap the team has.</td></tr>" +
-      "<tr><td>Power spike</td><td>" + W.powerSpike + "</td><td>Up to 7 for matching the team's early/mid/late timing + up to 3 for spiking earlier than the enemy.</td></tr>" +
-      "<tr><td>Strategy</td><td>" + W.strategy + "</td><td>Triangle: <b>Teamfight beats Splitpush, Pickoff beats Teamfight, Splitpush beats Pickoff</b>. 10 if the hero's main style counters the enemy's main style, 7 via a secondary style, 5 neutral, 1 if countered.</td></tr>" +
+      "<tr><td>Lane fit</td><td>" + W.lane + "</td><td>Full points if the hero's main lane is open, 70% if another of its lanes is open, 0 if all its lanes are taken.</td></tr>" +
+      "<tr><td>Composition</td><td>" + W.composition + "</td><td>Damage mix, frontline, crowd control, engage and sustain (in that order of importance). Full points when the hero fixes a gap the team has.</td></tr>" +
+      "<tr><td>Power spike</td><td>" + W.powerSpike + "</td><td>70% for matching the team's early/mid/late timing + 30% for spiking earlier than the enemy.</td></tr>" +
+      "<tr><td>Strategy</td><td>" + W.strategy + "</td><td>Triangle: <b>Teamfight beats Splitpush, Pickoff beats Teamfight, Splitpush beats Pickoff</b>. Full points if the hero's main style counters the enemy's main style, 70% via a secondary style, 50% neutral, 10% if countered.</td></tr>" +
+      "<tr><td>Pro meta</td><td>" + W.proMeta + "</td><td>Learned from " + (MLBB.proData ? MLBB.proData.games.length : 0) +
+        " pro games (MPL ID, PH, MY, SG, KH, MENA, MTC Türkiye, M7, MSC). " + MLBB.rules.PRO_META.meta + " points from the hero's META score, " +
+        MLBB.rules.PRO_META.proSynergy + " from pro win rate with your picked allies, " + MLBB.rules.PRO_META.proCounter +
+        " from pro win rate against the enemy's picks. Recent games count more, and games before a hero's buff/nerf count less. See the <b>META Tier List</b> tab.</td></tr>" +
       "<tr><td>Match data</td><td>±" + L.HERO_WINRATE_MAX + "</td><td>Only after a hero has " + L.MIN_GAMES + "+ logged games: bonus/penalty from its smoothed win rate. Logged matches also adjust counter and synergy values.</td></tr>" +
       "</tbody></table>" +
       '<p><span class="score score-green">' + T.green + '+</span> Strong &nbsp; <span class="score score-yellow">' + T.yellow + "–" + (T.green - 1) +

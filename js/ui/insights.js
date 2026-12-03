@@ -52,12 +52,27 @@
         "</button>";
     }).join("");
 
+    const regionSel = MLBB.proAnalysis && MLBB.proAnalysis.hasData()
+      ? MLBB.metaPanel.regionSelect("recRegionSelect", info.proRegion || "ALL") : "";
+
     container.innerHTML =
-      '<div class="card-head"><h3>' + title + "</h3>" + adviseSelect + "</div>" +
+      '<div class="card-head"><h3>' + title + '</h3><div class="head-controls">' + adviseSelect + regionSel + "</div></div>" +
       '<p class="muted small">' + sub +
       (info.learnedCount ? " Using " + info.learnedCount + " logged matches." : "") + "</p>" +
       (list ? '<div class="rec-list">' + list + "</div>" : "") +
       '<div class="legend"><span><i class="dot dot-green"></i>70+ strong</span><span><i class="dot dot-yellow"></i>50–69 situational</span><span><i class="dot dot-red"></i>&lt;50 weak</span></div>';
+  }
+
+  // One line of pro statistics for the hero details card
+  function proLine(s, tier, h) {
+    const pct = function (v) { return Math.round(v * 100) + "%"; };
+    return '<div class="pro-line">' +
+      '<span class="tier-badge tier-' + tier + '">' + tier + "</span>" +
+      '<span class="small"><b>Pro META ' + s.metaScore + "/100</b> (" + h.roles[0] + ")<br>" +
+      "Pick " + pct(s.pickRate) + " · Ban " + pct(s.banRate) + " · Win " + pct(s.winRate) +
+      " · " + s.rawPicks + " pro games" +
+      (s.patchChange ? ' · <span class="c-' + s.patchChange.type + '">' + s.patchChange.type + " in " + s.patchChange.patch + "</span>" : "") +
+      "</span></div>";
   }
 
   /* ---------- Selected hero card ----------
@@ -115,6 +130,7 @@
           "<br><b>Speciality:</b> " + h.specialities.join(", ") +
           (h.traits.length ? "<br><b>Traits:</b> " + h.traits.join(", ") : "") + "</p>" +
           (h.verify ? '<p class="warn-text small">New hero — data checked on the official site, ratings are early estimates.</p>' : "") +
+          (info.proStats ? proLine(info.proStats, info.proTier, h) : "") +
           "</div>" +
         "</div>" +
         '<div class="hero-stats">' + stats + "</div>" +

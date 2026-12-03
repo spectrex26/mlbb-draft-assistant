@@ -14,13 +14,20 @@ window.MLBB = window.MLBB || {};
 
   /* ---------- 1. SCORE WEIGHTS (must add up to 100) ------------------ */
   const WEIGHTS = {
-    counter: 25,      // how well the hero beats the enemy picks
-    synergy: 20,      // how well the hero works with our picks
-    lane: 20,         // does the hero fill a lane we still need?
-    composition: 15,  // does it fix damage / CC / frontline gaps?
-    powerSpike: 10,   // does it match our game plan timing?
-    strategy: 10      // playstyle triangle vs enemy strategy
+    counter: 22,      // how well the hero beats the enemy picks
+    synergy: 17,      // how well the hero works with our picks
+    lane: 18,         // does the hero fill a lane we still need?
+    composition: 13,  // does it fix damage / CC / frontline gaps?
+    powerSpike: 8,    // does it match our game plan timing?
+    strategy: 8,      // playstyle triangle vs enemy strategy
+    proMeta: 14       // what professional players pick, ban and win with
   };
+
+  /* Pro meta part (14) is split into:
+       8 = hero's META score from pro games (0-100 -> 0-8)
+       3 = pro win rate together with our picked allies
+       3 = pro win rate against the enemy's picked heroes          */
+  const PRO_META = { meta: 8, proSynergy: 3, proCounter: 3 };
 
   /* ---------- 2. COLOUR THRESHOLDS ----------------------------------- */
   const THRESHOLDS = {
@@ -100,7 +107,9 @@ window.MLBB = window.MLBB || {};
   // Starting value of every pair before rules are added (0 to 1 scale)
   const SYNERGY_BASE = 0.4;
 
-  /* ---------- 6. LANE FIT ------------------------------------------- */
+  /* ---------- 6. LANE FIT ---------------------------------------------
+     These parts are written on a simple scale (lane /20, composition /15,
+     power spike /10, strategy /10) and then resized to WEIGHTS above.   */
   const LANE_POINTS = {
     mainLane: 20,     // hero's first lane is still open
     otherLane: 14,    // one of the hero's other lanes is open
@@ -141,6 +150,7 @@ window.MLBB = window.MLBB || {};
     LANE_POINTS: LANE_POINTS,
     COMPOSITION: COMPOSITION,
     LEARNING: LEARNING,
+    PRO_META: PRO_META,
     SPIKE_VALUE: { Early: 1, Mid: 2, Late: 3 }
   };
 })();
