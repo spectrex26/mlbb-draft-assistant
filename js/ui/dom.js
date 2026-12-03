@@ -8,9 +8,10 @@ window.MLBB = window.MLBB || {};
 (function () {
   // Settings you can change
   const CONFIG = {
-    // Put your own portraits in images/heroes/ named like "gusion.png",
-    // "yi-sun-shin.png", "popol-and-kupa.png", then set this to true.
-    useHeroImages: false,
+    // Portraits live in images/heroes/ named like "gusion.png", "yi-sun-shin.png".
+    // Download them with tools\fetch-hero-images.ps1. Set to false to show letter tiles.
+    // If an image is missing, the letter tile underneath is shown instead.
+    useHeroImages: true,
     imageExtension: ".png"
   };
 
@@ -50,7 +51,7 @@ window.MLBB = window.MLBB || {};
     const c = ROLE_COLORS[hero.roles[0]] || ["#555", "#222"];
     const style = "background: linear-gradient(135deg," + c[0] + "," + c[1] + ")";
     const img = CONFIG.useHeroImages
-      ? '<img src="images/heroes/' + slug(hero.name) + CONFIG.imageExtension + '" alt="" onerror="this.remove()">'
+      ? '<img src="images/heroes/' + slug(hero.name) + CONFIG.imageExtension + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">'
       : "";
     return '<div class="avatar avatar-' + (size || "md") + '" style="' + style + '" title="' + escapeHtml(hero.name) + '">' +
       '<span>' + initials(hero.name) + "</span>" + img + "</div>";

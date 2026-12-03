@@ -64,6 +64,18 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
 
+## Hero portraits
+
+`images/heroes/` holds the official square portraits from https://www.mobilelegends.com/hero
+(© Moonton, used in this fan-made, non-commercial tool). When a new hero is released, add it to
+`js/data/heroes.js`, then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\fetch-hero-images.ps1
+```
+It only downloads images that are missing and tells you if any hero still has none. A hero without an image
+shows its letter tile. To turn portraits off, set `useHeroImages: false` in `js/ui/dom.js`.
+
 ## Pro match data & META tier list
 
 The app learns from ~2,300 professional games (MPL Indonesia, Philippines, Malaysia, Singapore,
