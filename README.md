@@ -72,6 +72,17 @@ heroes beat which. Win rates are smoothed (5 imaginary games at 50%) so a few ga
 Data is saved in your browser only. Use **Export / Import** in *Learning Data* to combine data with
 friends. A shared online database for all users is a planned next stage.
 
-## Free hosting (planned next stage)
+## Live website
 
-The folder can be uploaded as-is to GitHub Pages or Netlify (free). Nothing needs building.
+**https://spectrex26.github.io/mlbb-draft-assistant/** — hosted free on GitHub Pages.
+
+### Publishing an update
+
+After changing files, run these three commands in PowerShell inside this folder.
+The website updates about a minute later.
+
+```powershell
+git add -A
+git commit -m "Describe what you changed"
+git push
+```
