@@ -25,6 +25,7 @@
   <script src="../js/logic/teamAnalysis.js"></script>
   <script src="../js/logic/matchHistory.js"></script>
   <script src="../js/logic/proAnalysis.js"></script>
+  <script src="../js/logic/myTiers.js"></script>
   <script src="../js/logic/recommender.js"></script>
 
   <script>
@@ -43,46 +44,46 @@
       section("Stage 4 – Scoring rules");
       safe("scoring", function () {
         const W = MLBB.rules.WEIGHTS;
-        check("Weights add up to 100", W.counter + W.synergy + W.lane + W.composition + W.powerSpike + W.strategy + W.proMeta === 100);
+        const wSum = Object.keys(W).reduce(function (s, k) { return s + W[k]; }, 0);
+        check("Weights add up to 100 (" + wSum + ")", wSum === 100);
 
         const empty = E.createDraft("tournament", {});
-        const recs = REC.recommendPicks(empty, "blue", null);
+        const recs = REC.recommendPicks(empty, "blue");
         check("Empty draft scores all 133 heroes", recs.length === 133);
-        const maxSum = recs[0].parts.reduce(function (s, p) { return s + p.max; }, 0);
-        check("Score parts' maximums add up to 100", maxSum === 100, maxSum);
+        const maxSum = recs[0].parts.filter(function (p) { return !p.bonus; }).reduce(function (s, p) { return s + p.max; }, 0);
+        check("Main score parts' maximums add up to 100", maxSum === 100, maxSum);
         check("Every score is between 0 and 100", recs.every(function (r) { return r.total >= 0 && r.total <= 100; }));
         check("Every score has an explanation", recs.every(function (r) { return r.parts.every(function (p) { return p.reasons.length > 0; }); }));
 
         // Banned / picked heroes never recommended
         const d = draftWith(["Tigreal"], ["Gusion"]);
         d.actions.push({ team: "blue", type: "ban", heroId: id("Ling") });
-        const ids = REC.recommendPicks(d, "blue", null).map(function (r) { return r.heroId; });
+        const ids = REC.recommendPicks(d, "blue").map(function (r) { return r.heroId; });
         check("Banned and picked heroes are not recommended",
           ids.indexOf(id("Ling")) === -1 && ids.indexOf(id("Tigreal")) === -1 && ids.indexOf(id("Gusion")) === -1);
 
         // Lane fit
-        const ctx = REC.buildContext(d, "blue", null);
+        const ctx = REC.buildContext(d, "blue");
         check("Roam-only hero gets 0 lane points when Roam is taken", part(REC.scoreHero(id("Franco"), ctx), "lane").points === 0);
         check("Hero whose main lane is open gets full lane points (" + W.lane + ")", part(REC.scoreHero(id("Layla"), ctx), "lane").points === W.lane);
 
-        // Counter: vs mobile assassins, Khufra (AntiDash, CC) should beat Layla
+        // Counter rules: vs mobile assassins, Khufra (AntiDash, CC) should beat Layla
         const d2 = draftWith([], ["Gusion", "Fanny", "Lancelot"]);
-        const c2 = REC.buildContext(d2, "blue", null);
+        const c2 = REC.buildContext(d2, "blue");
         const khufra = part(REC.scoreHero(id("Khufra"), c2), "counter").points;
         const layla = part(REC.scoreHero(id("Layla"), c2), "counter").points;
         check("Khufra counters mobile assassins better than Layla", khufra > layla, khufra + " vs " + layla);
 
-        // Strategy triangle: enemy all Teamfight -> Pickoff hero gets 10, Splitpush hero gets 1
+        // Strategy triangle
         const d3 = draftWith([], ["Tigreal", "Estes", "Pharsa"]);
-        const c3 = REC.buildContext(d3, "blue", null);
+        const c3 = REC.buildContext(d3, "blue");
         check("Pickoff hero counters Teamfight enemy (full strategy points)", part(REC.scoreHero(id("Saber"), c3), "strategy").points === W.strategy);
         check("Splitpush hero is countered by Teamfight enemy (10% of strategy points)",
           part(REC.scoreHero(id("Sun"), c3), "strategy").points === Math.round(W.strategy * 0.1 * 10) / 10);
 
-        // Composition: team of 3 physical -> magic hero fills damage gap
+        // Composition
         const d4 = draftWith(["Tigreal", "Ling", "Layla"], []);
-        const c4 = REC.buildContext(d4, "blue", null);
-        const comp = part(REC.scoreHero(id("Pharsa"), c4), "composition");
+        const comp = part(REC.scoreHero(id("Pharsa"), REC.buildContext(d4, "blue")), "composition");
         check("Magic hero fills a missing-magic-damage gap", comp.reasons.some(function (r) { return r.indexOf("magic damage") !== -1; }));
 
         check("Colour thresholds: 70 green, 50 yellow, 49 red",
@@ -92,13 +93,9 @@
         check("Analysis finds 'no magic damage' and 'no frontline'",
           a.weaknesses.some(function (w) { return w.indexOf("magic") !== -1; }) &&
           a.weaknesses.some(function (w) { return w.indexOf("frontline") !== -1; }), a.weaknesses.join(" | "));
-
-        // Ban suggestions are the enemy's best picks
-        const bans = REC.recommendBans(E.createDraft("tournament", {}), "blue", null);
-        check("Ban suggestions return heroes", bans.length === 133);
       });
 
-      section("Stage 6 – Pro match data, patches & META tiers");
+      section("Stage 6 – Recorded games, patches, META & combos");
       safe("pro", function () {
         const PA = MLBB.proAnalysis, games = MLBB.proData.games;
         check("Pro data loaded (" + games.length + " games)", games.length >= 2000);
@@ -110,8 +107,8 @@
         const dates = MLBB.patches.map(function (p) { return p.release; });
         check("Patches are sorted oldest → newest", dates.join() === dates.slice().sort().join());
 
-        const all = PA.compute("ALL"), my = PA.compute("MY");
-        check("Region filter works (MY " + my.games + " < ALL " + all.games + ")", my.games > 0 && my.games < all.games);
+        const all = PA.compute();
+        check("All regions are combined into one data set (" + all.proGames + " pro games)", all.proGames === games.length);
         const st = Object.values(all.heroes);
         check("Pick/ban/presence rates are between 0 and 1", st.every(function (s) { return s.presence >= 0 && s.presence <= 1 && s.pickRate <= 1; }));
         check("META scores are between 0 and 100", st.every(function (s) { return s.metaScore >= 0 && s.metaScore <= 100; }));
@@ -120,7 +117,7 @@
         check("Buffed heroes get +8 and nerfed heroes −8 prediction",
           changed.every(function (s) { return s.patchPoints === PA.SETTINGS.PATCH_PREDICTION[s.patchChange.type]; }) && changed.length > 0);
 
-        const tl = PA.tierList("ALL", "role");
+        const tl = PA.tierList("role");
         const tankCount = MLBB.heroes.filter(function (h) { return h.roles.indexOf("Tank") !== -1; }).length;
         const listed = tl.Tank.reduce(function (n, t) { return n + t.heroes.length; }, 0);
         check("Tier list puts every Tank in exactly one tier (" + listed + "/" + tankCount + ")", listed === tankCount);
@@ -129,49 +126,88 @@
         const fMax = Math.max.apply(null, tl.Tank[6].heroes.map(function (s) { return s.metaScore; }));
         check("S-tier heroes score higher than F-tier heroes", sMin >= fMax, sMin + " vs " + fMax);
 
-        const r = REC.scoreHero(id("Freya"), REC.buildContext(E.createDraft("tournament", {}), "blue", null, "ALL"));
-        const pm = part(r, "proMeta");
-        check("Recommendation includes a 'Pro meta' part worth " + MLBB.rules.WEIGHTS.proMeta, pm && pm.max === MLBB.rules.WEIGHTS.proMeta);
-        check("Pro meta explains itself with tier and rates", pm && /Tier [SABCDEF]/.test(pm.reasons[0]));
+        // META decides the opening: top ban suggestions are among the most picked+banned heroes
+        const empty = E.createDraft("tournament", {});
+        const top5 = REC.recommendBans(empty, "blue").slice(0, 5).map(function (r) { return r.heroId; });
+        const top15Presence = st.slice().sort(function (x, y) { return y.presence - x.presence; }).slice(0, 15).map(function (s) { return s.heroId; });
+        check("Opening ban suggestions are all high pick+ban heroes",
+          top5.every(function (h) { return top15Presence.indexOf(h) !== -1; }),
+          top5.map(function (h) { return MLBB.heroById[h].name; }).join(", "));
+
+        const m = part(REC.scoreHero(id("Freya"), REC.buildContext(empty, "blue")), "meta");
+        check("Every recommendation has a META part worth " + MLBB.rules.WEIGHTS.meta, m && m.max === MLBB.rules.WEIGHTS.meta);
+        check("META explains itself with tier and rates", m && /Tier [SABCDEF]/.test(m.reasons[0]));
+
+        // Combos found in recorded games
+        check("Winning pairs and trios are found", PA.topCombos("pair", 5).length === 5 && PA.topCombos("trio", 5).length === 5);
+        const hir = id("Hirara");
+        check("Pro answers to Hirara are found", PA.answers(hir, 3).length === 3);
       });
 
-      section("Stage 5 – Match history & learning");
+      section("Stage 7 – Learning combos from logged matches");
       safe("learning", function () {
-        const H = MLBB.matchHistory;
+        const H = MLBB.matchHistory, PA = MLBB.proAnalysis;
         const backup = localStorage.getItem("mlbbDraft.matches.v1"); // protect real data
+        const tierBackup = localStorage.getItem("mlbbDraft.myTiers.v1");
         try {
           H.clearAll();
-          function match(winner, n) {
+          // The example: teams with Kimmy + Estes + Fredrinn keep winning (random other heroes)
+          const fillers = [["Tigreal", "Ling"], ["Atlas", "Nolan"], ["Franco", "Layla"], ["Khufra", "Harith"], ["Akai", "Lancelot"],
+            ["Grock", "Fanny"], ["Hylos", "Joy"], ["Minotaur", "Claude"], ["Lolita", "Saber"], ["Baxia", "Miya"]];
+          const enemies = ["Zilong", "Eudora", "Bruno", "Chou", "Alucard"];
+          function match(i) {
+            const blue = ["Kimmy", "Estes", "Fredrinn"].concat(fillers[i]);
             return {
-              id: "test_" + n, date: "2026-12-03", mode: "custom", winner: winner, durationMin: 15,
-              blue: { bans: [], picks: ["Tigreal", "Ling", "Pharsa", "Layla", "Chou"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) },
-              red: { bans: [], picks: ["Franco", "Fanny", "Eudora", "Miya", "Zilong"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) }
+              id: "test_" + i, date: "2026-12-03", mode: "rank", winner: i < 9 ? "blue" : "red",
+              blue: { bans: [], picks: blue.map(function (x) { return { heroId: id(x), lane: "Mid" }; }) },
+              red: { bans: [], picks: enemies.map(function (x) { return { heroId: id(x), lane: "Mid" }; }) }
             };
           }
-          for (let i = 0; i < 6; i++) check("Save match " + (i + 1), H.addMatch(match("blue", i)).ok);
+          let saved = 0;
+          for (let i = 0; i < 10; i++) if (H.addMatch(match(i)).ok) saved++;
+          check("Saved 10 logged rank matches (9 wins)", saved === 10);
           check("Rejects a match with only 4 picks", !H.addMatch({ winner: "blue", blue: { picks: [1, 2, 3, 4] }, red: { picks: [] } }).ok);
 
-          const learned = H.buildLearned(H.loadMatches());
-          const s = learned.hero(id("Ling"));
-          check("Ling: 6 wins in 6 games", s.games === 6 && s.wins === 6);
-          check("Smoothed win rate is below 100% (6/6 -> " + Math.round(s.rate * 100) + "%)", s.rate < 1 && s.rate > 0.7);
-          check("Learned matchup Ling vs Fanny is positive", learned.vs(id("Ling"), id("Fanny")).rate > 0.5);
+          PA.reset();
+          const stats = PA.compute();
+          check("Logged matches join the same data set (" + stats.userGames + " user games)", stats.userGames === 10);
+          const trio = PA.trio(id("Kimmy"), id("Estes"), id("Fredrinn"));
+          check("Trio Kimmy + Estes + Fredrinn is detected as a winning combo (" + (trio ? Math.round(trio.rawRate * 100) + "%" : "none") + ")",
+            trio && trio.rate > 0.6);
 
-          const d = draftWith([], ["Fanny"]);
-          const ctx = REC.buildContext(d, "blue", learned);
-          const r = REC.scoreHero(id("Ling"), ctx);
-          const dataPart = part(r, "data");
-          check("Match data bonus appears and is positive for Ling", dataPart && dataPart.points > 0);
+          // Our team picked Estes -> Fredrinn and Kimmy get a combo bonus
+          const d = draftWith(["Estes"], []);
+          const fred = part(REC.scoreHero(id("Fredrinn"), REC.buildContext(d, "blue")), "combo");
+          check("Ally Estes → Fredrinn gets a positive combo bonus", fred && fred.points > 0, fred ? fred.reasons[0] : "none");
+
+          // Enemy picked Estes -> we are told to steal Fredrinn / Kimmy
+          const d2 = draftWith([], ["Estes"]);
+          const steal = part(REC.scoreHero(id("Kimmy"), REC.buildContext(d2, "blue")), "steal");
+          check("Enemy Estes → Kimmy gets a steal-pick bonus", steal && steal.points > 0, steal ? steal.reasons[0] : "none");
+
+          // ...and it shows up as a ban suggestion for us (enemy's combo bonus)
+          const ban = REC.recommendBans(d2, "blue").find(function (r) { return r.heroId === id("Fredrinn"); });
+          check("Enemy Estes → Fredrinn's ban score includes the enemy combo", part(ban, "combo") && part(ban, "combo").points > 0);
+
+          // My tier list bonus
+          MLBB.myTiers.set(id("Sun"), "S");
+          const sun = part(REC.scoreHero(id("Sun"), REC.buildContext(E.createDraft("tournament", {}), "blue")), "myTier");
+          check("My tier list S gives +" + MLBB.rules.BONUS.myTier.S, sun && sun.points === MLBB.rules.BONUS.myTier.S);
+          MLBB.myTiers.set(id("Sun"), "");
+          check("Removing a tier removes the bonus", !MLBB.myTiers.get(id("Sun")));
 
           const exported = H.exportJSON();
           H.clearAll();
           const imp = H.importJSON(exported);
-          check("Export then import restores 6 matches", imp.ok && imp.added === 6 && H.loadMatches().length === 6);
+          check("Export then import restores 10 matches", imp.ok && imp.added === 10 && H.loadMatches().length === 10);
           check("Importing the same file again adds no duplicates", H.importJSON(exported).added === 0);
           check("Invalid file is rejected", !H.importJSON("not json").ok);
         } finally {
           if (backup === null) localStorage.removeItem("mlbbDraft.matches.v1");
           else localStorage.setItem("mlbbDraft.matches.v1", backup);
+          if (tierBackup === null) localStorage.removeItem("mlbbDraft.myTiers.v1");
+          else localStorage.setItem("mlbbDraft.myTiers.v1", tierBackup);
+          PA.reset();
         }
       });
     };

@@ -52,27 +52,36 @@
         "</button>";
     }).join("");
 
-    const regionSel = MLBB.proAnalysis && MLBB.proAnalysis.hasData()
-      ? MLBB.metaPanel.regionSelect("recRegionSelect", info.proRegion || "ALL") : "";
-
     container.innerHTML =
-      '<div class="card-head"><h3>' + title + '</h3><div class="head-controls">' + adviseSelect + regionSel + "</div></div>" +
+      '<div class="card-head"><h3>' + title + '</h3><div class="head-controls">' + adviseSelect + "</div></div>" +
       '<p class="muted small">' + sub +
       (info.learnedCount ? " Using " + info.learnedCount + " logged matches." : "") + "</p>" +
       (list ? '<div class="rec-list">' + list + "</div>" : "") +
       '<div class="legend"><span><i class="dot dot-green"></i>70+ strong</span><span><i class="dot dot-yellow"></i>50–69 situational</span><span><i class="dot dot-red"></i>&lt;50 weak</span></div>';
   }
 
-  // One line of pro statistics for the hero details card
+  // META statistics + recorded patterns for the hero details card
   function proLine(s, tier, h) {
     const pct = function (v) { return Math.round(v * 100) + "%"; };
+    const PA = MLBB.proAnalysis;
+    function chips(list, label) {
+      if (!list.length) return "";
+      return '<div class="small pattern-row"><b>' + label + "</b> " + list.map(function (x) {
+        return '<span class="pattern-chip" data-hero="' + x.heroId + '">' + ui.avatar(MLBB.heroById[x.heroId], "sm") +
+          MLBB.heroById[x.heroId].name + ' <i>' + pct(x.stats.rawRate) + " · " + x.stats.n + "g</i></span>";
+      }).join("") + "</div>";
+    }
+    const myTier = MLBB.myTiers ? MLBB.myTiers.get(h.id) : null;
     return '<div class="pro-line">' +
-      '<span class="tier-badge tier-' + tier + '">' + tier + "</span>" +
-      '<span class="small"><b>Pro META ' + s.metaScore + "/100</b> (" + h.roles[0] + ")<br>" +
-      "Pick " + pct(s.pickRate) + " · Ban " + pct(s.banRate) + " · Win " + pct(s.winRate) +
-      " · " + s.rawPicks + " pro games" +
+      '<span class="tier-badge tier-' + tier + '" title="Tier from recorded games">' + tier + "</span>" +
+      '<span class="small"><b>META ' + s.metaScore + "/100</b> (" + h.roles[0] + ")" +
+      (myTier ? ' · <b>your tier: ' + myTier + "</b>" : "") + "<br>" +
+      "Picked " + pct(s.pickRate) + " · Banned " + pct(s.banRate) + " · Wins " + pct(s.winRate) +
+      " · " + s.rawPicks + " games" +
       (s.patchChange ? ' · <span class="c-' + s.patchChange.type + '">' + s.patchChange.type + " in " + s.patchChange.patch + "</span>" : "") +
-      "</span></div>";
+      "</span></div>" +
+      chips(PA.partners(h.id, 4), "Best partners (win % together):") +
+      chips(PA.answers(h.id, 4), "Enemies answer " + h.name + " with (answer's win %):");
   }
 
   /* ---------- Selected hero card ----------
@@ -100,9 +109,9 @@
         '<div class="score-head">' + ui.scoreBadge(r) + '<div><b>' + COLOR_TEXT[r.color] + "</b>" +
         '<span class="muted small">' + forText + (r.lane ? " · would play " + r.lane : "") + "</span></div></div>" +
         '<div class="breakdown">' + r.parts.map(function (p) {
-          const pct = p.max ? Math.max(0, Math.min(100, (p.points / p.max) * 100)) : 0;
-          const sign = p.key === "data" && p.points > 0 ? "+" : "";
-          return '<div class="part">' +
+          const pct = p.max ? Math.max(0, Math.min(100, (Math.abs(p.points) / p.max) * 100)) : 0;
+          const sign = p.bonus && p.points > 0 ? "+" : "";
+          return '<div class="part' + (p.bonus ? " part-bonus" : "") + '">' +
             '<div class="part-head"><span>' + p.label + "</span><b>" + sign + p.points + " / " + p.max + "</b></div>" +
             '<div class="bar"><i class="' + (p.points < 0 ? "neg" : "") + '" style="width:' + pct + '%"></i></div>' +
             "<ul>" + p.reasons.map(function (t) { return "<li>" + ui.escapeHtml(t) + "</li>"; }).join("") + "</ul>" +

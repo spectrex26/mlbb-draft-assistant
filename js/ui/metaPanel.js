@@ -1,7 +1,9 @@
 /* =====================================================================
-   META TIER LIST UI  (js/ui/metaPanel.js)
-   Draws the "META Tier List" tab: S-F tiers per role or lane, built
-   from pro games (js/logic/proAnalysis.js).
+   META TAB UI  (js/ui/metaPanel.js)
+   Draws the "META Tier List" tab:
+     1. Tier list S-F per role or lane, from ALL recorded games combined
+     2. Winning combos (pairs and trios) found in recorded games
+     3. My Tier List editor (player's own tiers, gives a score bonus)
    ===================================================================== */
 
 (function () {
@@ -10,38 +12,49 @@
 
   function pct(v) { return Math.round(v * 100) + "%"; }
 
-  // Region dropdown (also used in the recommendations card)
-  function regionSelect(id, current) {
-    const regions = (MLBB.proData && MLBB.proData.regions) || {};
-    return '<select id="' + id + '" title="Which pro region to learn from">' +
-      '<option value="ALL"' + (current === "ALL" ? " selected" : "") + ">Pro data: all regions</option>" +
-      Object.keys(regions).map(function (k) {
-        return '<option value="' + k + '"' + (current === k ? " selected" : "") + ">" + regions[k] + "</option>";
-      }).join("") + "</select>";
-  }
-
   function heroChip(s) {
     const h = MLBB.heroById[s.heroId];
     const change = s.patchChange
       ? '<i class="patch-mark patch-' + s.patchChange.type + '" title="' + s.patchChange.type + " in " + s.patchChange.patch + '">' +
         PATCH_ICON[s.patchChange.type] + "</i>" : "";
-    const title = h.name + " — META " + s.metaScore + "/100 · pick " + pct(s.pickRate) + " · ban " + pct(s.banRate) +
-      " · win " + pct(s.winRate) + (s.lowData ? " · few pro games" : "");
+    const title = h.name + " — META " + s.metaScore + "/100 · picked " + pct(s.pickRate) + " · banned " + pct(s.banRate) +
+      " · wins " + pct(s.winRate) + (s.lowData ? " · few games" : "");
     return '<button class="meta-hero' + (s.lowData ? " low-data" : "") + '" data-hero="' + h.id + '" title="' + ui.escapeHtml(title) + '">' +
-      ui.avatar(h, "sm") + '<span>' + h.name + "</span><b>" + s.metaScore + "</b>" + change + "</button>";
+      ui.avatar(h, "sm") + "<span>" + h.name + "</span><b>" + s.metaScore + "</b>" + change + "</button>";
   }
 
-  function renderMetaTab(container, region, groupBy) {
+  function comboRow(c) {
+    return '<li class="combo-row">' +
+      c.heroes.map(function (id) {
+        return '<span class="combo-hero meta-hero-link" data-hero="' + id + '">' + ui.avatar(MLBB.heroById[id], "sm") + MLBB.heroById[id].name + "</span>";
+      }).join('<span class="muted">+</span>') +
+      '<b class="combo-rate">' + pct(c.stats.rawRate) + '</b><span class="muted small">' + c.stats.n + " games</span></li>";
+  }
+
+  function tierEditor(filterRole) {
+    const mine = MLBB.myTiers.load();
+    const heroes = MLBB.heroes.filter(function (h) { return !filterRole || h.roles.indexOf(filterRole) !== -1; });
+    const opts = ["", "S", "A", "B", "C", "D"];
+    return '<div class="tier-editor">' + heroes.map(function (h) {
+      const cur = mine[h.id] || "";
+      return '<label class="tier-edit' + (cur ? " has-tier tier-" + cur : "") + '">' + ui.avatar(h, "sm") +
+        "<span>" + h.name + "</span>" +
+        '<select class="my-tier-select" data-hero="' + h.id + '">' +
+        opts.map(function (t) { return '<option value="' + t + '"' + (t === cur ? " selected" : "") + ">" + (t || "–") + "</option>"; }).join("") +
+        "</select></label>";
+    }).join("") + "</div>";
+  }
+
+  function renderMetaTab(container, groupBy, tierFilter) {
     const PA = MLBB.proAnalysis;
     if (!PA || !PA.hasData()) {
-      container.innerHTML = '<p class="muted">No pro match data loaded. Run tools\\fetch-pro-matches.ps1 and tools\\build-pro-data.ps1.</p>';
+      container.innerHTML = '<p class="muted">No recorded games loaded. Run tools\\fetch-pro-matches.ps1 and tools\\build-pro-data.ps1.</p>';
       return;
     }
-    const stats = PA.compute(region);
-    const list = PA.tierList(region, groupBy);
+    const stats = PA.compute();
+    const list = PA.tierList(groupBy);
     const groups = Object.keys(list);
 
-    // Patch summary: patches the data hasn't absorbed yet
     const patchInfo = stats.newPatches.map(function (p) {
       const byType = { buff: [], nerf: [], revamp: [], adjust: [] };
       Object.keys(p.changes).forEach(function (id) { byType[p.changes[id]].push(MLBB.heroById[id].name); });
@@ -59,26 +72,49 @@
       }).join("") + "</tr>";
     }).join("");
 
+    const roleOptions = ['<option value="">All roles</option>'].concat(MLBB.ROLES.map(function (r) {
+      return '<option value="' + r + '"' + (tierFilter === r ? " selected" : "") + ">" + r + "</option>";
+    })).join("");
+
     container.innerHTML =
+      // ---- 1. Tier list ----
       '<div class="meta-controls">' +
-        regionSelect("metaRegionSelect", region) +
         '<div class="seg" id="metaGroupSeg">' +
           '<button data-group="role"' + (groupBy === "role" ? ' class="active"' : "") + ">By role</button>" +
           '<button data-group="lane"' + (groupBy === "lane" ? ' class="active"' : "") + ">By lane</button>" +
         "</div>" +
       "</div>" +
-      '<p class="small muted">Based on <b>' + stats.games + "</b> pro games (" + stats.firstDate + " → " + stats.lastDate +
-        "). Recent games count more; games before a hero's buff/nerf count less. Hover a hero for its numbers. " +
-        "Source: <a href=\"https://liquipedia.net/mobilelegends\" target=\"_blank\" rel=\"noopener\">Liquipedia</a> (CC-BY-SA 3.0).</p>" +
+      '<p class="small muted">From <b>' + stats.games + "</b> recorded games, all combined: " + stats.proGames +
+        " pro games (MPL ID, PH, MY, SG, KH, MENA, MTC Türkiye, M7, MSC, " + stats.firstDate + " → " + stats.lastDate + ")" +
+        (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : "") +
+        ". Heroes that are picked and banned the most rank highest. Hover a hero for its numbers. " +
+        'Source: <a href="https://liquipedia.net/mobilelegends" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0).</p>' +
       (patchInfo ? '<div class="patch-box">' + patchInfo + "</div>" : "") +
       '<div class="tier-scroll"><table class="tier-table"><thead>' + header + "</thead><tbody>" + rows + "</tbody></table></div>" +
       '<p class="small muted"><b>How tiers are made:</b> META score = 55 × pick+ban presence + 30 × win rate + 15 × trend ± latest-patch prediction ' +
         "(buff +8, nerf −8, revamp +4). Inside each " + groupBy + ": S = top 10%, A 15%, B 20%, C 20%, D 15%, E 10%, F 10%. " +
-        "Faded heroes have few pro games. This is an estimate from past pro games, not an official tier list.</p>";
+        "Faded heroes have few games. An estimate from recorded games, not an official tier list.</p>" +
+
+      // ---- 2. Winning combos ----
+      "<h4>WINNING COMBOS (same team)</h4>" +
+      '<p class="small muted">Combos with the best win rate in recorded games (pairs: at least ' + PA.SETTINGS.MIN_PAIR_GAMES +
+        " games, trios: at least " + PA.SETTINGS.MIN_TRIO_GAMES + "). When your team has part of a combo, the rest gets a <b>combo bonus</b>; " +
+        "when the enemy has part of it, the rest gets a <b>steal-pick bonus</b> and appears in ban suggestions.</p>" +
+      '<div class="combo-cols"><div><b class="small">Trios</b><ul class="combo-list">' + PA.topCombos("trio", 10).map(comboRow).join("") + "</ul></div>" +
+      '<div><b class="small">Pairs</b><ul class="combo-list">' + PA.topCombos("pair", 10).map(comboRow).join("") + "</ul></div></div>" +
+
+      // ---- 3. My tier list ----
+      "<h4>MY TIER LIST</h4>" +
+      '<p class="small muted">Your own tiers, e.g. from a tier-list video you trust. They add a bonus to suggestions: ' +
+        "S +" + MLBB.rules.BONUS.myTier.S + ", A +" + MLBB.rules.BONUS.myTier.A + ", B +" + MLBB.rules.BONUS.myTier.B +
+        ", C 0, D " + MLBB.rules.BONUS.myTier.D + ". Saved in this browser. You have set <b>" + MLBB.myTiers.count() + "</b> heroes.</p>" +
+      '<div class="meta-controls">' +
+        '<select id="tierFilterSelect">' + roleOptions + "</select>" +
+        '<button class="btn btn-small" id="copyTiersBtn">Start from the tiers above</button>' +
+        '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear my tiers</button>' +
+      "</div>" +
+      tierEditor(tierFilter);
   }
 
-  MLBB.metaPanel = {
-    renderMetaTab: renderMetaTab,
-    regionSelect: regionSelect
-  };
+  MLBB.metaPanel = { renderMetaTab: renderMetaTab };
 })();

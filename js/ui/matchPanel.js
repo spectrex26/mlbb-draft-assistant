@@ -84,16 +84,17 @@
         '<label class="btn">⬆ Import data<input type="file" id="importInput" accept=".json,application/json" hidden></label>' +
         '<button class="btn btn-danger" id="clearDataBtn">Delete all match data</button>' +
       "</div>" +
-      '<p class="small muted">Data is stored only in this browser. To combine data with friends, export your file and they import it (duplicates are skipped). ' +
+      '<p class="small muted">Every logged match is added to the recorded games behind META, combos and matchups (counts like 2 pro games). Data is stored only in this browser. To combine data with friends, export your file and they import it (duplicates are skipped). ' +
       "A shared online database for all users can be added later.</p>" +
-      (rows ? '<table class="data-table"><thead><tr><th>Hero</th><th>Games</th><th>Wins</th><th>Win rate</th><th>Smoothed*</th><th>Used in score</th></tr></thead><tbody>' +
+      (rows ? '<table class="data-table"><thead><tr><th>Hero</th><th>Games</th><th>Wins</th><th>Win rate</th><th>Smoothed*</th><th>3+ games</th></tr></thead><tbody>' +
         rows + "</tbody></table>" +
         '<p class="small muted">*Smoothed win rate adds ' + MLBB.rules.LEARNING.PRIOR_GAMES + " imaginary games at 50%, so one lucky win doesn't make a hero look perfect.</p>" : "");
   }
 
   /* ---------- How Scoring Works tab ---------- */
   function renderHelpTab(container) {
-    const W = MLBB.rules.WEIGHTS, T = MLBB.rules.THRESHOLDS, L = MLBB.rules.LEARNING;
+    const W = MLBB.rules.WEIGHTS, T = MLBB.rules.THRESHOLDS, B = MLBB.rules.BONUS, PS = MLBB.proAnalysis.SETTINGS;
+    const games = MLBB.proData ? MLBB.proData.games.length : 0;
     container.innerHTML =
       '<div class="help">' +
       "<p>Every available hero gets a score out of <b>100</b> for the team you are advising:</p>" +
@@ -104,15 +105,26 @@
       "<tr><td>Composition</td><td>" + W.composition + "</td><td>Damage mix, frontline, crowd control, engage and sustain (in that order of importance). Full points when the hero fixes a gap the team has.</td></tr>" +
       "<tr><td>Power spike</td><td>" + W.powerSpike + "</td><td>70% for matching the team's early/mid/late timing + 30% for spiking earlier than the enemy.</td></tr>" +
       "<tr><td>Strategy</td><td>" + W.strategy + "</td><td>Triangle: <b>Teamfight beats Splitpush, Pickoff beats Teamfight, Splitpush beats Pickoff</b>. Full points if the hero's main style counters the enemy's main style, 70% via a secondary style, 50% neutral, 10% if countered.</td></tr>" +
-      "<tr><td>Pro meta</td><td>" + W.proMeta + "</td><td>Learned from " + (MLBB.proData ? MLBB.proData.games.length : 0) +
-        " pro games (MPL ID, PH, MY, SG, KH, MENA, MTC Türkiye, M7, MSC). " + MLBB.rules.PRO_META.meta + " points from the hero's META score, " +
-        MLBB.rules.PRO_META.proSynergy + " from pro win rate with your picked allies, " + MLBB.rules.PRO_META.proCounter +
-        " from pro win rate against the enemy's picks. Recent games count more, and games before a hero's buff/nerf count less. See the <b>META Tier List</b> tab.</td></tr>" +
-      "<tr><td>Match data</td><td>±" + L.HERO_WINRATE_MAX + "</td><td>Only after a hero has " + L.MIN_GAMES + "+ logged games: bonus/penalty from its smoothed win rate. Logged matches also adjust counter and synergy values.</td></tr>" +
+      "<tr><td>META</td><td>" + W.meta + "</td><td>The hero's META score (0–100) from <b>all recorded games combined</b>: " + games +
+        " pro games (every MPL region, MTC Türkiye, M7, MSC) plus the matches you log. Mostly how often the hero is picked or banned, then win rate, trend and " +
+        "the latest patch (buff/nerf). Recent games count more. See the <b>META Tier List</b> tab.</td></tr>" +
+      "<tr><td>Recorded matchups</td><td>" + W.statsMatchup + "</td><td>How often this hero won against the heroes the enemy already picked, in recorded games " +
+        "(e.g. answers to Hirara). 40% → 0, 60% → full points. Neutral until the enemy picks.</td></tr>" +
       "</tbody></table>" +
+      "<p><b>Bonuses</b> on top (the total is still capped at 0–100):</p>" +
+      '<table class="data-table"><thead><tr><th>Bonus</th><th>Points</th><th>When</th></tr></thead><tbody>' +
+      "<tr><td>Combo</td><td>−" + B.combo / 2 + " to +" + B.combo + "</td><td>The hero is part of a recorded winning pair/trio with heroes <b>your team</b> already picked " +
+        "(e.g. you have Estes → Fredrinn and Kimmy). 70%+ win rate = full bonus, 50% = 0.</td></tr>" +
+      "<tr><td>Steal pick</td><td>0 to +" + B.steal + "</td><td>The hero completes a winning combo for the <b>enemy</b> — pick it so they can't.</td></tr>" +
+      "<tr><td>Ban priority</td><td>0 to +" + B.banPriority + "</td><td>Ban suggestions only: how often the hero is banned in recorded games.</td></tr>" +
+      "<tr><td>My tier list</td><td>" + B.myTier.D + " to +" + B.myTier.S + "</td><td>Your own tiers in the META Tier List tab: S +" + B.myTier.S + ", A +" + B.myTier.A +
+        ", B +" + B.myTier.B + ", C 0, D " + B.myTier.D + ".</td></tr>" +
+      "</tbody></table>" +
+      '<p class="small muted">Combos need at least ' + PS.MIN_PAIR_GAMES + " games (pairs) or " + PS.MIN_TRIO_GAMES + " games (trios). Win rates are smoothed with " +
+        PS.PRIOR_GAMES + " imaginary games at 50%. One logged match counts like " + PS.USER_GAME_WEIGHT + " pro games.</p>" +
       '<p><span class="score score-green">' + T.green + '+</span> Strong &nbsp; <span class="score score-yellow">' + T.yellow + "–" + (T.green - 1) +
       '</span> Situational &nbsp; <span class="score score-red">&lt;' + T.yellow + "</span> Weak</p>" +
-      "<p><b>Ban suggestions</b> show the heroes that would score highest for the <i>other</i> team.</p>" +
+      "<p><b>Ban suggestions</b> show the heroes that would score highest for the <i>other</i> team — including the other team's own combos — plus ban priority.</p>" +
       '<p class="muted small">All numbers live in <code>js/data/rules.js</code> — you can tune them there.</p>' +
       "</div>";
   }

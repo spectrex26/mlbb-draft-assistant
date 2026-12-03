@@ -395,6 +395,28 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); out
 .tier-badge { font-family: var(--font-head); font-weight: 700; font-size: 22px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: #111; flex-shrink: 0; }
 .footer a { color: var(--muted); }
 
+/* ---------------- Patterns: combos, partners, answers, my tiers ---------------- */
+.pattern-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.pattern-chip, .combo-hero {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 12px;
+}
+.pattern-chip:hover, .combo-hero:hover { border-color: var(--gold); }
+.pattern-chip i { font-style: normal; color: var(--muted); }
+.part-bonus { border-left: 3px solid var(--gold); padding-left: 8px; }
+.combo-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.combo-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.combo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; background: var(--bg-2); border-radius: 6px; }
+.combo-rate { margin-left: auto; font-family: var(--font-head); font-size: 16px; color: var(--green); }
+.tier-editor { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; max-height: 420px; overflow-y: auto; margin-top: 8px; }
+.tier-edit { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--bg-2); border-radius: 6px; border-left: 4px solid transparent; font-size: 12px; }
+.tier-edit span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tier-edit select { padding: 2px 4px; }
+.tier-edit.has-tier { background: var(--panel-2); }
+.tier-edit.tier-S { border-left-color: #ff5c7a; } .tier-edit.tier-A { border-left-color: #ff9f43; }
+.tier-edit.tier-B { border-left-color: #f7d046; } .tier-edit.tier-C { border-left-color: #7bd88f; } .tier-edit.tier-D { border-left-color: #4fc1e9; }
+@media (max-width: 800px) { .combo-cols { grid-template-columns: 1fr; } }
+
 /* ---------------- Toast message ---------------- */
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 30px);

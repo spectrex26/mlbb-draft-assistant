@@ -53,14 +53,23 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 
 | Part | Max | Meaning |
 |---|---|---|
-| Counter | 22 | matchup vs each enemy pick (lane opponent counts double); blind-pick safety before enemy picks |
-| Synergy | 17 | combos with your picks (initiator + burst, peel + late carry, CC chains…) |
-| Lane fit | 18 | full if main lane open · 70% other lane open · 0 no lane |
-| Composition | 13 | damage mix, frontline, CC, engage, sustain |
-| Power spike | 8 | matches team timing + spikes before the enemy |
-| Strategy | 8 | Teamfight › Splitpush › Pickoff › Teamfight |
-| Pro meta | 14 | META score from pro games + pro win rate with allies / vs enemies |
-| Match data | ±5 | only after 3+ logged games for that hero |
+| META | 20 | from all recorded games combined: pick + ban rate, win rate, trend, latest patch |
+| Counter | 18 | counter rules vs each enemy pick (lane opponent counts double); half strength before enemy picks |
+| Lane fit | 16 | full if main lane open · 70% other lane open · 0 no lane |
+| Synergy | 12 | synergy rules with your picks (initiator + burst, peel + late carry, CC chains…) |
+| Composition | 12 | damage mix, frontline, CC, engage, sustain |
+| Recorded matchups | 10 | how this hero did against the enemy's picks in recorded games |
+| Power spike | 6 | matches team timing + spikes before the enemy |
+| Strategy | 6 | Teamfight › Splitpush › Pickoff › Teamfight |
+
+**Bonuses** (total still capped at 0–100):
+
+| Bonus | Points | When |
+|---|---|---|
+| Combo | −5 to +10 | recorded winning pair/trio with heroes your team already picked |
+| Steal pick | 0 to +6 | hero completes a recorded winning combo for the enemy — take it first |
+| Ban priority | 0 to +10 | ban suggestions only: how often the hero is banned in recorded games |
+| My tier list | −2 to +6 | your own S/A/B/C/D tiers (META Tier List tab) |
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
 
@@ -82,8 +91,12 @@ The app learns from ~2,300 professional games (MPL Indonesia, Philippines, Malay
 Cambodia, MENA, MTC Türkiye, M7 and MSC 2026) and 18 patches, all from
 [Liquipedia](https://liquipedia.net/mobilelegends) (CC-BY-SA 3.0).
 
-- **Pro meta** (14 of the 100 points): hero's META score + pro win rate with your allies + vs the enemy picks.
-- **META Tier List tab**: S–F tiers per role or lane, per region. Formula is in `js/logic/proAnalysis.js`.
+- **All regions are combined** into one data set, together with the matches you log yourself
+  (one logged match counts like 2 pro games). The pattern engine is `js/logic/proAnalysis.js`.
+- It finds **winning combos** (pairs and trios on the same team) and **answers** (what enemies pick
+  against a hero, and who wins). These become the combo, steal-pick and recorded-matchup scores.
+- **META Tier List tab**: S–F tiers per role or lane, the top winning combos, and **My Tier List**
+  (your own tiers, which add a bonus to suggestions).
 - Recent games count more (half weight every 90 days). Games played before a hero's buff/nerf count less.
 - Patches released in the last 21 days of data are "predicted": buff +8, nerf −8, revamp +4.
 

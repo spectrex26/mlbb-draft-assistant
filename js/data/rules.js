@@ -14,20 +14,37 @@ window.MLBB = window.MLBB || {};
 
   /* ---------- 1. SCORE WEIGHTS (must add up to 100) ------------------ */
   const WEIGHTS = {
-    counter: 22,      // how well the hero beats the enemy picks
-    synergy: 17,      // how well the hero works with our picks
-    lane: 18,         // does the hero fill a lane we still need?
-    composition: 13,  // does it fix damage / CC / frontline gaps?
-    powerSpike: 8,    // does it match our game plan timing?
-    strategy: 8,      // playstyle triangle vs enemy strategy
-    proMeta: 14       // what professional players pick, ban and win with
+    meta: 20,         // META from all recorded games: pick + ban rate, win rate, trend, patch
+    counter: 18,      // counter rules vs the enemy picks (blind-pick safety before they pick)
+    lane: 16,         // does the hero fill a lane we still need?
+    synergy: 12,      // synergy rules with our picks
+    composition: 12,  // does it fix damage / CC / frontline gaps?
+    statsMatchup: 10, // RECORDED win rate of this hero against the enemy's picked heroes
+    powerSpike: 6,    // does it match our game plan timing?
+    strategy: 6       // playstyle triangle vs enemy strategy
   };
 
-  /* Pro meta part (14) is split into:
-       8 = hero's META score from pro games (0-100 -> 0-8)
-       3 = pro win rate together with our picked allies
-       3 = pro win rate against the enemy's picked heroes          */
-  const PRO_META = { meta: 8, proSynergy: 3, proCounter: 3 };
+  /* ---------- BONUSES on top of the 100 (total is capped at 0-100) ----
+     combo : best recorded win rate of this hero together with 1 or 2 of
+             our picked heroes (pairs and trios). 70%+ win rate = full
+             +10, 50% = 0, 40% or lower = -5.
+     steal : this hero forms a winning combo with the ENEMY's picks.
+             Taking it denies their combo. 70%+ = full +6.
+     banPriority: ban suggestions only — the most-banned hero in recorded
+             games gets the full +10, others in proportion to their ban rate.
+     myTier: the player's own tier list (META Tier List tab).           */
+  const BONUS = {
+    combo: 10,
+    steal: 6,
+    banPriority: 10,
+    myTier: { S: 6, A: 4, B: 2, C: 0, D: -2 }
+  };
+
+  /* Before the enemy has picked (blind pick), how strongly the hand-written
+     counter and synergy rules move the score. 2 = their full effect,
+     1 = half, 0 = ignore them. Lower = recorded statistics (META) decide
+     the opening picks and bans more.                                     */
+  const BLIND_RULE_STRENGTH = 1;
 
   /* ---------- 2. COLOUR THRESHOLDS ----------------------------------- */
   const THRESHOLDS = {
@@ -150,7 +167,8 @@ window.MLBB = window.MLBB || {};
     LANE_POINTS: LANE_POINTS,
     COMPOSITION: COMPOSITION,
     LEARNING: LEARNING,
-    PRO_META: PRO_META,
+    BONUS: BONUS,
+    BLIND_RULE_STRENGTH: BLIND_RULE_STRENGTH,
     SPIKE_VALUE: { Early: 1, Mid: 2, Late: 3 }
   };
 })();
