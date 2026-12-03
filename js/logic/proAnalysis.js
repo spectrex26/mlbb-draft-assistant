@@ -90,7 +90,15 @@ window.MLBB = window.MLBB || {};
     // Team Mode: ONLY this team's matches (x TEAM_GAME_WEIGHT), no public/personal ones.
     // Normal mode: personal/public matches (x USER_GAME_WEIGHT), never any team's matches.
     const team = MLBB.team ? MLBB.team.current() : null;
-    const userMatches = MLBB.matchHistory ? MLBB.matchHistory.loadMatches() : [];
+    // This device's matches + matches downloaded from the cloud (same id = same match, counted once)
+    const local = MLBB.matchHistory ? MLBB.matchHistory.loadMatches() : [];
+    const cloud = MLBB.cloud ? MLBB.cloud.cachedMatches() : [];
+    const seen = {};
+    const userMatches = local.concat(cloud).filter(function (m) {
+      if (!m || !m.id || seen[m.id]) return false;
+      seen[m.id] = true;
+      return true;
+    });
     userMatches.forEach(function (m) {
       if (!m.blue || !m.red || !m.date) return;
       if (team ? m.team !== team.code : !!m.team) return;

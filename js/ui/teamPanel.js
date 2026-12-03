@@ -16,6 +16,14 @@
       '<b class="combo-rate">' + pct(p.wins / p.games) + '</b><span class="muted small">' + p.wins + "/" + p.games + "</span></li>";
   }
 
+  // "Last synced 12:34" / "Offline" line
+  function cloudLine() {
+    const s = MLBB.cloud ? MLBB.cloud.status : null;
+    if (!s || s.online === null) return '<span class="muted">Connecting…</span>';
+    if (!s.online) return '<span class="c-nerf">Offline right now — using the copy on this device.</span>';
+    return '<span class="c-buff">Synced ' + (s.lastSync ? s.lastSync.toTimeString().slice(0, 5) : "") + ".</span>";
+  }
+
   function renderTeamTab(container) {
     const team = MLBB.team.current();
 
@@ -68,8 +76,9 @@
         '<div class="team-code"><span class="small muted">Team code (share only with teammates — it works like a password)</span>' +
           '<div><code id="teamCodeText">' + team.code + '</code> <button class="btn btn-small" id="copyCodeBtn">Copy</button></div></div>' +
       "</div>" +
-      '<div class="notice small">For now your team data is saved <b>on this device</b>. To share it, press <b>Export team file</b> and send the file to your ' +
-        "teammates (WhatsApp, Telegram…); they press <b>Import team file</b>. Online sync between phones comes in the next update.</div>" +
+      '<div class="notice small">☁ Your team\'s matches are <b>shared online</b>: teammates who join with this code get the same data on their phones. ' +
+        "Matches you save are uploaded straight away (or as soon as you're online). " + cloudLine() +
+        "<br>The team file is an optional backup.</div>" +
       '<div class="data-actions">' +
         '<button class="btn" id="teamExportBtn">⬇ Export team file</button>' +
         '<label class="btn">⬆ Import team file<input type="file" id="teamImportInput" accept=".json,application/json" hidden></label>' +

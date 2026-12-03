@@ -10,7 +10,7 @@
      the first time they are shown.
    Change CACHE_NAME only if you need to throw away every saved copy.
    ===================================================================== */
-const CACHE_NAME = "mlbb-draft-v1";
+const CACHE_NAME = "mlbb-draft-v2";
 
 // Saved at install time so the app can open offline straight away
 const CORE_FILES = [
@@ -21,7 +21,7 @@ const CORE_FILES = [
   "js/data/heroes.js", "js/data/draftModes.js", "js/data/rules.js",
   "js/data/proMatches.js", "js/data/patches.js",
   "js/logic/draftEngine.js", "js/logic/teamAnalysis.js", "js/logic/matchHistory.js",
-  "js/logic/proAnalysis.js", "js/logic/myTiers.js", "js/logic/myComfort.js", "js/logic/team.js", "js/logic/recommender.js",
+  "js/logic/proAnalysis.js", "js/logic/myTiers.js", "js/logic/myComfort.js", "js/logic/team.js", "js/logic/cloud.js", "js/logic/recommender.js",
   "js/ui/dom.js", "js/ui/draftBoard.js", "js/ui/heroGrid.js", "js/ui/insights.js",
   "js/ui/matchPanel.js", "js/ui/metaPanel.js", "js/ui/teamPanel.js", "js/app.js",
   "images/icons/icon-192.png", "images/icons/icon-512.png"
@@ -51,6 +51,8 @@ self.addEventListener("fetch", function (event) {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  // Online database (Supabase): always live, never cached here (the app keeps its own copy)
+  if (/supabase\.co$/.test(url.hostname)) return;
 
   // Cache first for images on our own site
   if (url.origin === self.location.origin && isImage(url)) {

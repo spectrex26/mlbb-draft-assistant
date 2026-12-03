@@ -51,6 +51,14 @@ window.MLBB = window.MLBB || {};
     return t && t.active !== false ? t : null;
   }
 
+  // The team exists in the online database (so teammates can join with the code)
+  function markRegistered() {
+    const t = saved();
+    if (!t) return;
+    t.registered = true;
+    localStorage.setItem(KEY, JSON.stringify(t));
+  }
+
   function setActive(on) {
     const t = saved();
     if (!t) return;
@@ -142,7 +150,7 @@ window.MLBB = window.MLBB || {};
   }
 
   MLBB.team = {
-    current: current, saved: saved, setActive: setActive, create: create, join: join, leave: leave,
+    current: current, saved: saved, setActive: setActive, markRegistered: markRegistered, create: create, join: join, leave: leave,
     isValidCode: isValidCode, normaliseCode: normaliseCode,
     teamMatches: teamMatches, exportFile: exportFile, importFile: importFile, stats: stats
   };

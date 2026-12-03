@@ -253,19 +253,8 @@
       // ---- Step 1: Solo or Team ----
       const useBtn = e.target.closest("[data-use]");
       if (useBtn) { state.use = useBtn.dataset.use; render(); return; }
-      if (e.target.id === "setupCreateTeam") {
-        const t = MLBB.team.create($("setupTeamName").value);
-        refreshLearned(); render();
-        toast("Team “" + t.name + "” created. Code: " + t.code);
-        return;
-      }
-      if (e.target.id === "setupJoinTeam") {
-        const r = MLBB.team.join($("setupTeamCode").value, "");
-        if (!r.ok) { toast(r.error, true); return; }
-        refreshLearned(); render();
-        toast("Joined the team. Import the team file to get its matches.");
-        return;
-      }
+      if (e.target.id === "setupCreateTeam") { createTeam($("setupTeamName").value, false); return; }
+      if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false); return; }
       if (e.target.id === "setupNextBtn") {
         if (state.use === "team") {
           if (!MLBB.team.saved()) { toast("Create or join a team first.", true); return; }
@@ -277,6 +266,7 @@
         state.setupStep = 2;
         render();
         window.scrollTo(0, 0);
+        syncNow();   // download the data for the chosen way of playing
         return;
       }
       // ---- Step 2: game mode ----
@@ -462,17 +452,8 @@
         refreshLearned(); render(); toast("Match deleted.");
       }
       // ---- Team Mode buttons ----
-      if (e.target.id === "createTeamBtn") {
-        const t = MLBB.team.create($("teamNameInput").value);
-        teamChanged("Team “" + t.name + "” created. Share code " + t.code + " with your teammates.");
-        return;
-      }
-      if (e.target.id === "joinTeamBtn") {
-        const r = MLBB.team.join($("teamCodeInput").value, $("joinNameInput").value);
-        if (!r.ok) { toast(r.error, true); return; }
-        teamChanged("Joined team “" + r.team.name + "”. Import the team file to get its matches.");
-        return;
-      }
+      if (e.target.id === "createTeamBtn") { createTeam($("teamNameInput").value, true); return; }
+      if (e.target.id === "joinTeamBtn") { joinTeam($("teamCodeInput").value, true); return; }
       if (e.target.id === "activateTeamBtn") {
         MLBB.team.setActive(true);
         state.use = "team";
@@ -563,10 +544,59 @@
     const r = HIST.addMatch(match);
     if (!r.ok) { toast(r.error, true); return; }
     refreshLearned();
-    toast("Match saved! The assistant has learned from " + state.learned.totalMatches + " matches.");
     newDraft();
     state.tab = team ? "team" : "data";
     render();
+    toast("Match saved. Uploading…");
+    // Upload straight away (if offline it waits and is uploaded next time the app opens)
+    syncNow(function (res) {
+      return res.offline
+        ? "Saved on this device. It will be uploaded when you are online."
+        : "Match saved and shared " + (team ? "with your team" : "with the community") + "!";
+    });
+  }
+
+  /* ---------------- CLOUD (Supabase) ---------------- */
+  // Upload waiting matches + download the current mode's matches, then redraw
+  function syncNow(messageFor) {
+    return MLBB.cloud.sync().then(function (res) {
+      refreshLearned();
+      render();
+      if (messageFor) toast(messageFor(res), !!res.offline);
+      return res;
+    });
+  }
+
+  // Create a team: on this device first, then register it online
+  function createTeam(name, fromTeamTab) {
+    const t = MLBB.team.create(name);
+    if (!fromTeamTab) state.use = "team";
+    refreshLearned(); render();
+    MLBB.cloud.createTeam(t.code, t.name).then(function () {
+      MLBB.team.markRegistered();
+      if (fromTeamTab) teamChanged("Team “" + t.name + "” created. Share code " + t.code + " with your teammates.");
+      else toast("Team “" + t.name + "” created. Code: " + t.code);
+    }, function () {
+      toast("Team “" + t.name + "” created on this device. It will go online when you are connected.", true);
+    });
+  }
+
+  // Join with a code: the code is checked online and the team's matches are downloaded
+  function joinTeam(code, fromTeamTab) {
+    if (!MLBB.team.isValidCode(code)) { toast("That doesn't look like a team code (example: TM-AB12-CD34-EF).", true); return; }
+    code = MLBB.team.normaliseCode(code);
+    toast("Checking the team code…");
+    MLBB.cloud.teamInfo(code).then(function (name) {
+      if (!name) { toast("No team found with this code. Check it with your captain.", true); return; }
+      MLBB.team.join(code, name);
+      MLBB.team.markRegistered();
+      if (!fromTeamTab) state.use = "team";
+      syncNow(function (res) {
+        return "Joined “" + name + "”" + (res.offline ? "." : " — " + res.downloaded + " team matches downloaded.");
+      }).then(function () { if (fromTeamTab) { state.tab = "team"; render(); } });
+    }, function () {
+      toast("Can't reach the online database right now. Check your internet and try again.", true);
+    });
   }
 
   // Learning Data export: only the matches of the current mode, so team
@@ -593,6 +623,7 @@
     state.tab = "team";
     render();
     toast(message);
+    syncNow();   // download the data of the mode we just switched to
   }
 
   /* ---------------- 5. START ---------------- */
@@ -605,6 +636,7 @@
   bindEvents();
   render();
   setupInstallableApp();
+  syncNow();   // quietly: upload anything waiting, download the latest public / team matches
 
   /* ---------------- 6. INSTALLABLE APP (PWA) ----------------
      sw.js lets the site be installed and open offline.

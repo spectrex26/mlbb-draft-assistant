@@ -57,11 +57,23 @@ window.MLBB = window.MLBB || {};
   function addMatch(match) {
     const problem = validateMatch(match);
     if (problem) return { ok: false, error: problem };
-    match.id = match.id || "m_" + Date.now();
+    // Time + random part, so ids from different devices never clash in the cloud
+    match.id = match.id || "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
     const list = loadMatches();
     list.push(match);
     saveMatches(list);
     return { ok: true, match: match };
+  }
+
+  // Mark a match as uploaded to the cloud (or refused, with the reason)
+  function markSynced(id, refusedReason) {
+    const list = loadMatches();
+    list.forEach(function (m) {
+      if (m.id !== id) return;
+      m.synced = true;
+      if (refusedReason) m.syncError = refusedReason;
+    });
+    saveMatches(list);
   }
 
   function deleteMatch(id) {
@@ -162,6 +174,7 @@ window.MLBB = window.MLBB || {};
     loadMatches: loadMatches,
     addMatch: addMatch,
     deleteMatch: deleteMatch,
+    markSynced: markSynced,
     clearAll: clearAll,
     exportJSON: exportJSON,
     importJSON: importJSON,
