@@ -26,7 +26,9 @@
     learned: null,
     tierFilter: "",       // My Tier List editor: role filter
     metaGroup: "role",    // META tier list grouped by "role" or "lane"
-    started: false,       // false = start screen (choose mode + tier), true = drafting
+    started: false,       // false = start screens, true = drafting
+    setupStep: 1,         // start screens: 1 = Solo or Team, 2 = game mode (+ tier / rules)
+    use: "solo",          // "solo" (public data) or "team" (team training data)
     showDone: false       // "Draft complete" dialog is open
   };
 
@@ -154,7 +156,8 @@
     document.body.classList.toggle("is-setup", !state.started);
     if (!state.started) {
       MLBB.insights.renderDoneDialog($("doneDialog"), false);
-      MLBB.draftBoard.renderSetup($("setupScreen"), state.mode, state.options);
+      MLBB.draftBoard.renderSetup($("setupScreen"), state.mode, state.options,
+        { step: state.setupStep, use: state.use, team: MLBB.team.saved() });
       return;
     }
     $("modeLabel").textContent = MLBB.draftBoard.modeLabel(state.mode, state.options);
@@ -247,6 +250,37 @@
   function bindEvents() {
     // Start screen: choose mode, tier / rules, then Start
     $("setupScreen").addEventListener("click", function (e) {
+      // ---- Step 1: Solo or Team ----
+      const useBtn = e.target.closest("[data-use]");
+      if (useBtn) { state.use = useBtn.dataset.use; render(); return; }
+      if (e.target.id === "setupCreateTeam") {
+        const t = MLBB.team.create($("setupTeamName").value);
+        refreshLearned(); render();
+        toast("Team “" + t.name + "” created. Code: " + t.code);
+        return;
+      }
+      if (e.target.id === "setupJoinTeam") {
+        const r = MLBB.team.join($("setupTeamCode").value, "");
+        if (!r.ok) { toast(r.error, true); return; }
+        refreshLearned(); render();
+        toast("Joined the team. Import the team file to get its matches.");
+        return;
+      }
+      if (e.target.id === "setupNextBtn") {
+        if (state.use === "team") {
+          if (!MLBB.team.saved()) { toast("Create or join a team first.", true); return; }
+          MLBB.team.setActive(true);
+        } else if (MLBB.team.saved()) {
+          MLBB.team.setActive(false);   // keep the team saved, just not used for this draft
+        }
+        refreshLearned();
+        state.setupStep = 2;
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      // ---- Step 2: game mode ----
+      if (e.target.id === "setupBackBtn") { state.setupStep = 1; render(); window.scrollTo(0, 0); return; }
       const modeBtn = e.target.closest("[data-setup-mode]");
       if (modeBtn) { state.mode = modeBtn.dataset.setupMode; render(); return; }
       const tierBtn = e.target.closest("[data-tier]");
@@ -260,6 +294,17 @@
     });
     $("setupScreen").addEventListener("change", function (e) {
       const id = e.target.id;
+      if (id === "setupImportTeam" && e.target.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          const r = MLBB.team.importFile(reader.result);
+          if (!r.ok) { toast(r.error, true); return; }
+          refreshLearned(); render();
+          toast("Team “" + r.team.name + "”: " + r.added + " matches imported.");
+        };
+        reader.readAsText(e.target.files[0]);
+        return;
+      }
       if (id === "bansSelect") state.options.bansPerTeam = Number(e.target.value);
       if (id === "firstSelect") state.options.firstTeam = e.target.value;
       if (id === "banStyleSelect") state.options.banStyle = e.target.value;
@@ -270,6 +315,7 @@
       if (state.draft.actions.length && !E.isComplete(state.draft) &&
           !confirm("Leave this draft and choose another mode? The current draft will be lost.")) return;
       state.started = false;
+      state.setupStep = 2;          // back to the mode screen; its Back button goes to Solo/Team
       save();
       render();
       window.scrollTo(0, 0);
@@ -427,6 +473,12 @@
         teamChanged("Joined team “" + r.team.name + "”. Import the team file to get its matches.");
         return;
       }
+      if (e.target.id === "activateTeamBtn") {
+        MLBB.team.setActive(true);
+        state.use = "team";
+        teamChanged("Team Mode on: suggestions now use your team's training data.");
+        return;
+      }
       if (e.target.id === "copyCodeBtn") {
         const code = MLBB.team.current().code;
         (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject())
@@ -546,6 +598,9 @@
   /* ---------------- 5. START ---------------- */
   MLBB.heroGrid.initFilters();
   loadSaved();
+  // Not drafting yet: always start at step 1 (Solo or Team), pre-selected from last time
+  state.setupStep = 1;
+  state.use = MLBB.team.current() ? "team" : "solo";
   refreshLearned();
   bindEvents();
   render();

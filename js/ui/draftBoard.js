@@ -48,7 +48,14 @@
     custom:     { icon: "⚙", title: "Custom",     text: "Your own rules: number of bans, who picks first" }
   };
 
-  function renderSetup(container, mode, options) {
+  /* setup = { step: 1 | 2, use: "solo" | "team", team: saved team or null }
+     Step 1: Solo/public or Team training.  Step 2: game mode (+ tier / rules). */
+  function renderSetup(container, mode, options, setup) {
+    if (setup.step === 1) { renderUseStep(container, setup); return; }
+
+    const playing = setup.use === "team" && setup.team
+      ? "👥 Team training · " + ui.escapeHtml(setup.team.name)
+      : "🎮 Solo / public";
     const cards = Object.keys(MODE_INFO).map(function (m) {
       const info = MODE_INFO[m];
       return '<button class="mode-card' + (m === mode ? " active" : "") + '" data-setup-mode="' + m + '">' +
@@ -84,10 +91,47 @@
 
     container.innerHTML =
       '<div class="setup-box">' +
-        '<h2>START A NEW DRAFT</h2>' +
-        '<h3 class="setup-step">1 · Choose a mode</h3><div class="mode-cards">' + cards + "</div>" +
+        '<div class="setup-top"><button class="btn btn-small" id="setupBackBtn">← Back</button>' +
+          '<span class="setup-progress">Step 2 of 2</span></div>' +
+        '<h2>CHOOSE A MODE</h2>' +
+        '<p class="setup-playing">Playing as: <b>' + playing + "</b></p>" +
+        '<h3 class="setup-step">1 · Game mode</h3><div class="mode-cards">' + cards + "</div>" +
         step2 +
         '<button class="btn btn-primary start-btn" id="startDraftBtn">START DRAFT ▶</button>' +
+      "</div>";
+  }
+
+  // Step 1: play solo (public data) or as a team (private training data)
+  function renderUseStep(container, setup) {
+    const t = setup.team;
+    let teamPart = "";
+    if (setup.use === "team") {
+      teamPart = t
+        ? '<div class="use-team-box"><span class="small muted">Your team on this device</span>' +
+            "<b>👥 " + ui.escapeHtml(t.name) + '</b><code>' + t.code + "</code>" +
+            '<span class="small muted">Suggestions will use pro data + this team\'s training matches. To switch team, leave it in the Team tab.</span></div>'
+        : '<div class="use-team-box">' +
+            '<div class="team-actions">' +
+              '<div class="team-box"><b>Create a team</b><input type="text" id="setupTeamName" maxlength="30" placeholder="Team name">' +
+                '<button class="btn" id="setupCreateTeam">Create</button></div>' +
+              '<div class="team-box"><b>Join a team</b><input type="text" id="setupTeamCode" maxlength="20" placeholder="TM-XXXX-XXXX-XX" autocomplete="off">' +
+                '<button class="btn" id="setupJoinTeam">Join</button></div>' +
+              '<div class="team-box"><b>Team file</b><span class="small muted">Got a file from your captain?</span>' +
+                '<label class="btn">⬆ Import<input type="file" id="setupImportTeam" accept=".json,application/json" hidden></label></div>' +
+            "</div></div>";
+    }
+    container.innerHTML =
+      '<div class="setup-box">' +
+        '<div class="setup-top"><span></span><span class="setup-progress">Step 1 of 2</span></div>' +
+        "<h2>HOW ARE YOU PLAYING?</h2>" +
+        '<div class="mode-cards use-cards">' +
+          '<button class="mode-card' + (setup.use === "solo" ? " active" : "") + '" data-use="solo"><span class="mc-icon">🎮</span><b>Solo / Public</b>' +
+            "<small>Rank or casual games. Suggestions use pro data + public matches.</small></button>" +
+          '<button class="mode-card' + (setup.use === "team" ? " active" : "") + '" data-use="team"><span class="mc-icon">👥</span><b>Team training</b>' +
+            "<small>Scrims with your squad. Uses pro data + your team's private training matches.</small></button>" +
+        "</div>" +
+        teamPart +
+        '<button class="btn btn-primary start-btn" id="setupNextBtn">NEXT ▶</button>' +
       "</div>";
   }
 

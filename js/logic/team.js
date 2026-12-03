@@ -36,12 +36,26 @@ window.MLBB = window.MLBB || {};
   }
   function isValidCode(code) { return /^TM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{2}$/.test(normaliseCode(code)); }
 
-  // The active team, or null (normal mode)
-  function current() {
+  // The team saved on this device (active or not), or null
+  function saved() {
     try {
       const t = JSON.parse(localStorage.getItem(KEY) || "null");
       return t && t.code ? t : null;
     } catch (e) { return null; }
+  }
+
+  // The ACTIVE team (Team Mode), or null (Solo / public mode).
+  // Choosing "Solo" keeps the team saved but inactive.
+  function current() {
+    const t = saved();
+    return t && t.active !== false ? t : null;
+  }
+
+  function setActive(on) {
+    const t = saved();
+    if (!t) return;
+    t.active = !!on;
+    localStorage.setItem(KEY, JSON.stringify(t));
   }
 
   function create(name) {
@@ -79,11 +93,12 @@ window.MLBB = window.MLBB || {};
       return { ok: false, error: "This is not a team file." };
     }
     const code = normaliseCode(data.team.code);
-    const mine = current();
+    const mine = saved();
     if (mine && mine.code !== code) {
       return { ok: false, error: "This file is for team “" + data.team.name + "”. Leave your current team first." };
     }
     if (!mine) join(code, data.team.name);
+    else setActive(true);
     // Only accept matches tagged with THIS team
     const matches = (data.matches || []).filter(function (m) { return m && m.team === code; });
     const r = MLBB.matchHistory.importJSON(JSON.stringify({ matches: matches }));
@@ -127,7 +142,7 @@ window.MLBB = window.MLBB || {};
   }
 
   MLBB.team = {
-    current: current, create: create, join: join, leave: leave,
+    current: current, saved: saved, setActive: setActive, create: create, join: join, leave: leave,
     isValidCode: isValidCode, normaliseCode: normaliseCode,
     teamMatches: teamMatches, exportFile: exportFile, importFile: importFile, stats: stats
   };

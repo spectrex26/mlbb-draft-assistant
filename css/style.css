@@ -803,3 +803,23 @@ body {
 .team-code code { font-size: 18px; letter-spacing: .08em; padding: 4px 10px; color: var(--gold); }
 .team-notice { border-left-color: var(--blue); }
 @media (max-width: 800px) { .team-actions { grid-template-columns: 1fr; } }
+
+/* ---- Start step 1 (Solo / Team) and step header ---- */
+.setup-top { display: flex; justify-content: space-between; align-items: center; min-height: 30px; }
+.setup-progress { font-size: 12px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+.setup-playing { text-align: center; margin: 4px 0 0; color: #cfe3ff; }
+.use-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+.use-team-box { margin-top: 12px; padding: 12px; border: 1px solid rgba(61, 155, 255, .45); border-radius: 12px;
+  background: rgba(61, 155, 255, .08); display: flex; flex-direction: column; gap: 6px; }
+.use-team-box > b { font-family: var(--font-head); font-size: 20px; color: var(--gold); }
+.use-team-box > code { width: fit-content; color: var(--gold); letter-spacing: .08em; }
+@media (max-width: 560px) { .use-cards { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .use-cards .mode-card { padding: 10px; }
+  .use-team-box { padding: 8px; margin-top: 8px; }
+  .use-team-box .team-actions { gap: 6px; margin-top: 0; }
+  .use-team-box .team-box { padding: 8px; gap: 6px; }
+  .use-team-box .team-box input, .use-team-box .team-box .btn { padding: 6px 8px; }
+  .use-team-box .team-box .small { display: none; }
+  .setup-box .start-btn { margin-top: 12px; }
+}

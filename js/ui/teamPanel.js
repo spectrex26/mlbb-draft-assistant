@@ -19,6 +19,19 @@
   function renderTeamTab(container) {
     const team = MLBB.team.current();
 
+    // ---------- Playing solo, but a team is saved on this device ----------
+    const savedTeam = MLBB.team.saved();
+    if (!team && savedTeam) {
+      container.innerHTML =
+        '<div class="notice">You are playing <b>Solo / public</b> right now. Your team <b>👥 ' + ui.escapeHtml(savedTeam.name) +
+          "</b> (<code>" + savedTeam.code + "</code>) is saved on this device but not used.</div>" +
+        '<div class="data-actions">' +
+          '<button class="btn btn-primary" id="activateTeamBtn">Use 👥 ' + ui.escapeHtml(savedTeam.name) + " now</button>" +
+          '<button class="btn btn-danger" id="leaveTeamBtn">Leave this team</button>' +
+        "</div>";
+      return;
+    }
+
     // ---------- Not in a team ----------
     if (!team) {
       container.innerHTML =
