@@ -37,6 +37,9 @@ $Aliases = @{
   "pove" = "Phoveus"; "rafa" = "Rafaela"; "sele" = "Selena"; "teri" = "Terizla"
   "teriz" = "Terizla"; "valen" = "Valentina"; "wan" = "Wanwan"; "xb" = "X.Borg"
   "yss" = "Yi Sun-shin"; "yu" = "Yu Zhong"; "yz" = "Yu Zhong"; "zx" = "Zhuxin"
+  "jh" = "Jawhead"; "jaw" = "Jawhead"; "iri" = "Irithel"; "wu zetian" = "Zetian"; "wuzetian" = "Zetian"
+  "cecil" = "Cecilion"; "rora" = "Aurora"
+  "yi" = "Yin"     # checked: on those pages Yi Sun-shin is written "yss", Yin never as "yin"
   "val" = ""; "none" = ""
 }
 
@@ -96,7 +99,12 @@ $body = ($lines | ForEach-Object { "    " + $_ }) -join ",`n"
 ($header + "`n" + $body + "`n  ]`n};`n") | Out-File -Encoding utf8 $OutFile
 
 Write-Host "Wrote $($lines.Count) games to js\data\proMatches.js ($skipped skipped)"
+$unknownFile = Join-Path $PSScriptRoot "output\unknown-codes.txt"
 if ($unknown.Count) {
   Write-Host "Unknown hero codes (add them to `$Aliases):" -ForegroundColor Yellow
-  $unknown.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { Write-Host "   $($_.Key) x$($_.Value)" }
+  $lines2 = $unknown.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) x$($_.Value)" }
+  $lines2 | ForEach-Object { Write-Host "   $_" }
+  $lines2 | Out-File -Encoding utf8 $unknownFile     # read by tools\check-data.ps1
+} elseif (Test-Path $unknownFile) {
+  Remove-Item $unknownFile
 }

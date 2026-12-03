@@ -1,0 +1,97 @@
+# =====================================================================
+#  AUTO-UPDATE + PUBLISH  (.github/workflows/auto-update.yml)
+# ---------------------------------------------------------------------
+#  Runs on GitHub's computers (free for public repositories):
+#   - every day at 04:00 Malaysia time (20:00 UTC)
+#   - when you press "Run workflow" on the Actions tab
+#   - whenever you push changes (then it only publishes)
+#
+#  Daily update: newest patches, newest MPL seasons + pro games,
+#  missing hero portraits -> data check -> save -> publish website.
+#  If the data check fails, nothing is saved and the website keeps the
+#  last good version. Things a human must decide become GitHub Issues,
+#  which GitHub emails to you.
+# =====================================================================
+name: Auto-update data and publish
+
+on:
+  schedule:
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    # Only on the daily schedule or the manual button, not on your own pushes
+    if: github.event_name != 'push'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect patches
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch-patches.ps1
+
+      - name: Collect pro matches (newest seasons found automatically)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch-pro-matches.ps1
+
+      - name: Build pro data
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-pro-data.ps1
+
+      - name: Download missing hero portraits
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch-hero-images.ps1
+
+      - name: Check data and open alerts
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-data.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Save changes
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add js/data images/heroes
+          if git diff --cached --quiet; then
+            echo "No new data today."
+          else
+            git commit -m "Auto-update: patches, pro matches, hero portraits"
+            git push
+          fi
+
+  publish:
+    needs: update-data
+    # Publish after a successful update, and after your own pushes
+    if: always() && (needs.update-data.result == 'success' || needs.update-data.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

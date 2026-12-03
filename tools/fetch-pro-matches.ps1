@@ -14,27 +14,24 @@
 #  follows those rules - please don't make it faster.
 # =====================================================================
 
-# ---------- 1. Which tournaments to collect (edit this list) ----------
-# Each entry is a Liquipedia page. All its sub-pages (Regular Season,
-# Playoffs, ...) are collected automatically.
-$Tournaments = @(
-  @{ Region = "ID";   Page = "MPL/Indonesia/Season 17" },
-  @{ Region = "ID";   Page = "MPL/Indonesia/Season 18" },
-  @{ Region = "PH";   Page = "MPL/Philippines/Season 17" },
-  @{ Region = "PH";   Page = "MPL/Philippines/Season 18" },
-  @{ Region = "MY";   Page = "MPL/Malaysia/Season 17" },
-  @{ Region = "MY";   Page = "MPL/Malaysia/Season 18" },
-  @{ Region = "SG";   Page = "MPL/Singapore/Season 11" },
-  @{ Region = "SG";   Page = "MPL/Singapore/Season 12" },
-  @{ Region = "KH";   Page = "MPL/Cambodia/Season 10" },
-  @{ Region = "KH";   Page = "MPL/Cambodia/Season 11" },
-  @{ Region = "MENA"; Page = "MPL/MENA/Season 9" },
-  @{ Region = "MENA"; Page = "MPL/MENA/Season 10" },
-  @{ Region = "TR";   Page = "MTC Turkiye Championship/Season 7" },
-  @{ Region = "TR";   Page = "MTC Turkiye Championship/Season 8" },
-  @{ Region = "INTL"; Page = "M7 World Championship" },
-  @{ Region = "INTL"; Page = "MSC/2026" }
+# ---------- 1. Which leagues to collect ----------
+# The script finds the NEWEST seasons of each league by itself, so a new
+# MPL season is picked up automatically. Add a league here to include it.
+#   Prefix  = Liquipedia page name before the season number
+#   Seasons = how many of the newest seasons to collect
+#             (a season that has not started yet simply has no games)
+$Leagues = @(
+  @{ Region = "ID";   Prefix = "MPL/Indonesia/Season ";          Seasons = 3 },
+  @{ Region = "PH";   Prefix = "MPL/Philippines/Season ";        Seasons = 3 },
+  @{ Region = "MY";   Prefix = "MPL/Malaysia/Season ";           Seasons = 3 },
+  @{ Region = "SG";   Prefix = "MPL/Singapore/Season ";          Seasons = 3 },
+  @{ Region = "KH";   Prefix = "MPL/Cambodia/Season ";           Seasons = 3 },
+  @{ Region = "MENA"; Prefix = "MPL/MENA/Season ";               Seasons = 3 },
+  @{ Region = "TR";   Prefix = "MTC Turkiye Championship/Season "; Seasons = 3 }
 )
+# International events: newest M-Series World Championships and MSC years
+$WorldChampionships = 2    # e.g. M7 and M8
+$MscYears = 2              # e.g. MSC/2026 and MSC/2027
 
 # ---------- 2. Settings ----------
 $Api       = "https://liquipedia.net/mobilelegends/api.php"
@@ -123,7 +120,40 @@ function Get-Games([string]$text, [string]$region, [string]$tournament, [string]
   return $games
 }
 
-# ---------- 4. Run ----------
+# ---------- 4. Find the newest tournaments ----------
+# Season numbers of a league, read from the list of Liquipedia pages
+function Get-NewestSeasons($league) {
+  $r = Invoke-Api ("action=query&list=allpages&aplimit=500&apprefix=" + [uri]::EscapeDataString($league.Prefix))
+  $nums = @($r.query.allpages.title | ForEach-Object {
+    if ($_ -match ('^' + [regex]::Escape($league.Prefix) + '(\d+)$')) { [int]$matches[1] }
+  } | Sort-Object -Unique)
+  return @($nums | Select-Object -Last $league.Seasons)
+}
+
+# Which of these page titles exist on Liquipedia?
+function Get-ExistingPages([string[]]$titles) {
+  $r = Invoke-Api ("action=query&titles=" + [uri]::EscapeDataString(($titles -join "|")))
+  return @($r.query.pages.PSObject.Properties.Value | Where-Object { -not ($_.PSObject.Properties.Name -contains "missing") } | ForEach-Object { $_.title })
+}
+
+$Tournaments = @()
+foreach ($league in $Leagues) {
+  try {
+    foreach ($n in (Get-NewestSeasons $league)) {
+      $Tournaments += @{ Region = $league.Region; Page = ($league.Prefix + $n) }
+    }
+  } catch { Write-Host "Could not list seasons for $($league.Prefix): $($_.Exception.Message)" -ForegroundColor Red }
+}
+$year = (Get-Date).Year
+$mTitles = 5..20 | ForEach-Object { "M$_ World Championship" }
+$mscTitles = ($year - 2)..($year + 1) | ForEach-Object { "MSC/$_" }
+$existing = Get-ExistingPages ($mTitles + $mscTitles)
+$mPages = @($mTitles | Where-Object { $existing -contains $_ } | Select-Object -Last $WorldChampionships)
+$mscPages = @($mscTitles | Where-Object { $existing -contains $_ } | Select-Object -Last $MscYears)
+foreach ($p in $mPages + $mscPages) { $Tournaments += @{ Region = "INTL"; Page = $p } }
+Write-Host ("Tournaments: " + (($Tournaments | ForEach-Object { $_.Page }) -join ", "))
+
+# ---------- 5. Run ----------
 $all = @()
 $seen = @{}
 foreach ($t in $Tournaments) {

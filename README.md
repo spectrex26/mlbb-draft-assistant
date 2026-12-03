@@ -126,6 +126,25 @@ heroes beat which. Win rates are smoothed (5 imaginary games at 50%) so a few ga
 Data is saved in your browser only. Use **Export / Import** in *Learning Data* to combine data with
 friends. A shared online database for all users is a planned next stage.
 
+## Automatic updates (nothing to run by hand)
+
+`.github/workflows/auto-update.yml` runs on GitHub every day at **04:00 Malaysia time**. It:
+
+1. downloads new **patches** (buffs, nerfs, adjustments, revamps),
+2. finds the **newest MPL seasons** in every region plus M-Series and MSC by itself and downloads new pro games,
+3. downloads missing **hero portraits**,
+4. checks the data — if it looks broken, nothing is saved and the website keeps the last good version,
+5. saves the new data and **publishes the website**.
+
+META, tier lists, combos and suggestion scores are recalculated from the new data automatically.
+
+**What still needs a person** (GitHub opens an *Issue* and emails you):
+- **a new hero is released** — its ratings (CC, burst, lanes…) must be judged, so it is not guessed automatically;
+- **a hero is revamped** — its ratings may need updating;
+- **an unknown hero nickname** appears in pro data.
+
+To run the update right now: GitHub → *Actions* tab → *Auto-update data and publish* → *Run workflow*.
+
 ## Live website
 
 **https://spectrex26.github.io/mlbb-draft-assistant/** — hosted free on GitHub Pages.
