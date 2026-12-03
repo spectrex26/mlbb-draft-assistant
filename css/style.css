@@ -751,3 +751,9 @@ body {
 @media (max-width: 560px) {
   .turn-text { font-size: 18px; letter-spacing: .08em; }
 }
+
+/* ---- Install app button (only appears when the browser allows installing) ---- */
+.install-btn { order: 2; border-color: var(--gold); color: var(--gold); }
+.install-btn[hidden] { display: none; }
+.mode-summary { order: 3; }
+.top-actions { order: 4; }

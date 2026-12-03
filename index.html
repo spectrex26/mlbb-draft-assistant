@@ -6,6 +6,14 @@
   <title>MLBB Draft Pick Assistant</title>
   <meta name="description" content="Draft simulator and pick/ban recommendations for Mobile Legends: Bang Bang.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 94,28 94,72 50,96 6,72 6,28' fill='%23f2c14e'/><text x='50' y='66' font-size='46' text-anchor='middle'>⚔</text></svg>">
+  <!-- Installable app (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#071431">
+  <link rel="apple-touch-icon" href="images/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MLBB Draft">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
@@ -14,6 +22,9 @@
 
   <!-- ============ TOP BAR: title, mode, undo/reset ============ -->
   <header class="topbar">
+    <!-- Shown only when the browser allows installing (see js/app.js) -->
+    <button class="btn btn-small install-btn" id="installBtn" hidden title="Install as an app on this device">⬇ Install app</button>
+
     <div class="brand">
       <span class="brand-mark">⚔</span>
       <div>

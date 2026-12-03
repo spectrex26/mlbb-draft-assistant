@@ -421,6 +421,34 @@
   refreshLearned();
   bindEvents();
   render();
+  setupInstallableApp();
+
+  /* ---------------- 6. INSTALLABLE APP (PWA) ----------------
+     sw.js lets the site be installed and open offline.
+     Chrome / Edge / Android fire "beforeinstallprompt" when the site can be
+     installed: we then show the "Install app" button.
+     iPhone (Safari) has no such event: use Share → "Add to Home Screen".  */
+  function setupInstallableApp() {
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("sw.js").catch(function () { /* app still works as a website */ });
+    }
+    let installEvent = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();             // show our own button instead of the browser's mini bar
+      installEvent = e;
+      $("installBtn").hidden = false;
+    });
+    $("installBtn").addEventListener("click", function () {
+      if (!installEvent) return;
+      installEvent.prompt();
+      installEvent.userChoice.then(function (choice) {
+        if (choice.outcome === "accepted") toast("Installed! Open it from your home screen or app list.");
+        installEvent = null;
+        $("installBtn").hidden = true;
+      });
+    });
+    window.addEventListener("appinstalled", function () { $("installBtn").hidden = true; });
+  }
 
   // Exposed for testing in the browser console
   MLBB.app = { state: state, lockIn: lockIn, undo: undo, newDraft: newDraft, render: render };

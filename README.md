@@ -127,6 +127,16 @@ heroes beat which. Win rates are smoothed (5 imaginary games at 50%) so a few ga
 Data is saved in your browser only. Use **Export / Import** in *Learning Data* to combine data with
 friends. A shared online database for all users is a planned next stage.
 
+## Install it like an app (free, no app store)
+
+The website is a PWA (`manifest.webmanifest` + `sw.js`):
+- **Android / Chrome / Edge:** open the website and tap **⬇ Install app** at the top
+  (or the browser menu → *Install app* / *Add to Home screen*).
+- **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**.
+
+It opens full-screen with its own icon, works without internet (last saved data), and updates itself
+whenever the website is updated. Icons are made by `tools\make-icons.ps1`.
+
 ## Automatic updates (nothing to run by hand)
 
 `.github/workflows/auto-update.yml` runs on GitHub every day at **04:00 Malaysia time**. It:
