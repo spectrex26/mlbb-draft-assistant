@@ -22,19 +22,20 @@
       </div>
     </div>
 
-    <nav class="mode-tabs" id="modeTabs" aria-label="Draft mode">
-      <button data-mode="tournament">Tournament</button>
-      <button data-mode="rank">Rank</button>
-      <button data-mode="custom">Custom</button>
-    </nav>
+    <!-- While drafting: which mode, and a button to go back to the start screen -->
+    <div class="mode-summary draft-only">
+      <span id="modeLabel"></span>
+      <button class="btn btn-small" id="changeModeBtn" title="Choose another mode">⚙ Change mode</button>
+    </div>
 
-    <div class="mode-options" id="modeOptions"></div>
-
-    <div class="top-actions">
+    <div class="top-actions draft-only">
       <button class="btn" id="undoBtn" title="Undo last ban/pick (Ctrl+Z)">↶ Undo</button>
       <button class="btn btn-danger" id="resetBtn" title="Start the draft again">⟲ Reset</button>
     </div>
   </header>
+
+  <!-- ============ START SCREEN: choose mode + tier first ============ -->
+  <section class="setup-screen setup-only" id="setupScreen"></section>
 
   <!-- ============ WHOSE TURN IS IT ============ -->
   <section class="turn-banner" id="turnBanner" aria-live="polite"></section>
@@ -52,17 +53,8 @@
         <h3>HERO POOL</h3>
         <div class="filters" id="filters">
           <input type="search" id="searchInput" placeholder="Search hero…" autocomplete="off">
-          <select id="laneFilter"><option value="">All lanes</option></select>
           <select id="roleFilter"><option value="">All roles</option></select>
-          <select id="damageFilter">
-            <option value="">All damage</option>
-            <option>Physical</option><option>Magic</option><option>Mixed</option>
-          </select>
-          <select id="styleFilter"><option value="">All playstyles</option></select>
-          <select id="sortSelect" title="Sort heroes">
-            <option value="name">Sort: A–Z</option>
-            <option value="score">Sort: Score</option>
-          </select>
+          <select id="laneFilter"><option value="">All lanes</option></select>
         </div>
       </div>
       <div class="hero-grid" id="heroGrid"></div>

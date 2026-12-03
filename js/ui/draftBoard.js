@@ -41,6 +41,63 @@
       '<option value="twoPhase"' + (options.banStyle === "twoPhase" ? " selected" : "") + ">Two phases</option></select></label>";
   }
 
+  /* ---------- Start screen: choose mode (and tier / rules) first ---------- */
+  const MODE_INFO = {
+    tournament: { icon: "🏆", title: "Tournament", text: "MPL / M-Series format: 10 bans in 2 ban phases" },
+    rank:       { icon: "⭐", title: "Rank",       text: "Ranked draft: bans depend on your tier, then picks 1-2-2-2-2-1" },
+    custom:     { icon: "⚙", title: "Custom",     text: "Your own rules: number of bans, who picks first" }
+  };
+
+  function renderSetup(container, mode, options) {
+    const cards = Object.keys(MODE_INFO).map(function (m) {
+      const info = MODE_INFO[m];
+      return '<button class="mode-card' + (m === mode ? " active" : "") + '" data-setup-mode="' + m + '">' +
+        '<span class="mc-icon">' + info.icon + "</span><b>" + info.title + "</b><small>" + info.text + "</small></button>";
+    }).join("");
+
+    let step2 = "";
+    if (mode === "rank") {
+      const tiers = MLBB.draftModes.RANK_TIERS;
+      step2 = '<h3 class="setup-step">2 · Choose your tier</h3><div class="tier-choices">' +
+        Object.keys(tiers).map(function (k) {
+          return '<button class="tier-choice' + (options.tier === k ? " active" : "") + '" data-tier="' + k + '"><b>' + tiers[k].label +
+            "</b><small>" + tiers[k].bansPerTeam + " bans per team</small></button>";
+        }).join("") +
+        '</div><p class="muted small">Below Epic there is no draft pick.</p>';
+    } else if (mode === "custom") {
+      let bansOptions = "";
+      for (let i = 0; i <= 5; i++) {
+        bansOptions += '<option value="' + i + '"' + (Number(options.bansPerTeam) === i ? " selected" : "") + ">" + i + "</option>";
+      }
+      step2 = '<h3 class="setup-step">2 · Choose your rules</h3><div class="custom-rules">' +
+        '<label>Bans per team<select id="bansSelect">' + bansOptions + "</select></label>" +
+        '<label>First pick<select id="firstSelect">' +
+          '<option value="blue"' + (options.firstTeam !== "red" ? " selected" : "") + ">Blue team</option>" +
+          '<option value="red"' + (options.firstTeam === "red" ? " selected" : "") + ">Red team</option></select></label>" +
+        '<label>Bans<select id="banStyleSelect">' +
+          '<option value="allFirst"' + (options.banStyle !== "twoPhase" ? " selected" : "") + ">All bans first</option>" +
+          '<option value="twoPhase"' + (options.banStyle === "twoPhase" ? " selected" : "") + ">Two ban phases</option></select></label>" +
+        '</div><p class="muted small">Tip: to log an old match quickly, use 0 bans.</p>';
+    } else {
+      step2 = '<h3 class="setup-step">2 · Format</h3><p class="muted">Ban 3 each → pick 3 each → ban 2 each → pick 2 each. Blue starts.</p>';
+    }
+
+    container.innerHTML =
+      '<div class="setup-box">' +
+        '<h2>START A NEW DRAFT</h2>' +
+        '<h3 class="setup-step">1 · Choose a mode</h3><div class="mode-cards">' + cards + "</div>" +
+        step2 +
+        '<button class="btn btn-primary start-btn" id="startDraftBtn">START DRAFT ▶</button>' +
+      "</div>";
+  }
+
+  // Short label for the header while drafting, e.g. "Rank · Mythic & above"
+  function modeLabel(mode, options) {
+    if (mode === "rank") return "Rank · " + MLBB.draftModes.RANK_TIERS[options.tier].label;
+    if (mode === "custom") return "Custom · " + options.bansPerTeam + " bans each";
+    return "Tournament";
+  }
+
   /* ---------- Turn banner ---------- */
   function renderBanner(container, draft) {
     const step = E.currentStep(draft);
@@ -140,6 +197,8 @@
   }
 
   MLBB.draftBoard = {
+    renderSetup: renderSetup,
+    modeLabel: modeLabel,
     renderModeOptions: renderModeOptions,
     renderBanner: renderBanner,
     renderTeamPanel: renderTeamPanel,

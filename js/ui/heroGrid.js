@@ -18,7 +18,6 @@
     }
     addOptions("laneFilter", MLBB.LANES);
     addOptions("roleFilter", MLBB.ROLES);
-    addOptions("styleFilter", MLBB.PLAYSTYLES);
   }
 
   // Does a hero pass the current filters?
@@ -47,7 +46,7 @@
       heroes = heroes.slice().sort(function (a, b) {
         const sa = scoreMap[a.id] ? scoreMap[a.id].total : -1;
         const sb = scoreMap[b.id] ? scoreMap[b.id].total : -1;
-        return sb - sa;
+        return sb - sa || a.name.localeCompare(b.name);  // banned/picked heroes (no score) go last
       });
     }
 

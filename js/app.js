@@ -20,12 +20,13 @@
     draft: null,
     selectedHeroId: null,
     filters: { search: "", lane: "", role: "", damage: "", style: "" },
-    sortBy: "name",
+    sortBy: "score",      // hero pool is always sorted by suggestion score (best first)
     advise: "auto",       // "auto" | "blue" | "red"
     tab: "history",
     learned: null,
     tierFilter: "",       // My Tier List editor: role filter
-    metaGroup: "role"     // META tier list grouped by "role" or "lane"
+    metaGroup: "role",    // META tier list grouped by "role" or "lane"
+    started: false        // false = start screen (choose mode + tier), true = drafting
   };
 
   // Restore the last draft after a page refresh
@@ -37,6 +38,8 @@
         state.options = Object.assign(state.options, saved.options);
         state.advise = saved.advise || "auto";
         state.draft = saved.draft;
+        // Older saves have no "started": treat a draft with moves as started
+        state.started = saved.started !== undefined ? !!saved.started : saved.draft.actions.length > 0;
         // Rebuild the sequence in case draftModes.js was changed
         state.draft.sequence = MLBB.draftModes.buildSequence(state.mode, state.options);
         state.draft.actions = state.draft.actions.slice(0, state.draft.sequence.length)
@@ -49,7 +52,7 @@
 
   function save() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      mode: state.mode, options: state.options, advise: state.advise, draft: state.draft
+      mode: state.mode, options: state.options, advise: state.advise, draft: state.draft, started: state.started
     }));
   }
 
@@ -113,11 +116,13 @@
     const draft = state.draft;
     const step = E.currentStep(draft);
 
-    // Mode tabs
-    document.querySelectorAll("#modeTabs button").forEach(function (b) {
-      b.classList.toggle("active", b.dataset.mode === state.mode);
-    });
-    MLBB.draftBoard.renderModeOptions($("modeOptions"), state.mode, state.options);
+    // Start screen first (choose mode + tier); the draft screen only after "Start"
+    document.body.classList.toggle("is-setup", !state.started);
+    if (!state.started) {
+      MLBB.draftBoard.renderSetup($("setupScreen"), state.mode, state.options);
+      return;
+    }
+    $("modeLabel").textContent = MLBB.draftBoard.modeLabel(state.mode, state.options);
     MLBB.draftBoard.renderBanner($("turnBanner"), draft);
     MLBB.draftBoard.renderTeamPanel($("bluePanel"), draft, "blue");
     MLBB.draftBoard.renderTeamPanel($("redPanel"), draft, "red");
@@ -199,24 +204,34 @@
 
   /* ---------------- 4. EVENTS ---------------- */
   function bindEvents() {
-    // Mode tabs
-    $("modeTabs").addEventListener("click", function (e) {
-      const btn = e.target.closest("button[data-mode]");
-      if (!btn || btn.dataset.mode === state.mode) return;
-      if (state.draft.actions.length && !confirm("Changing mode starts a new draft. Continue?")) return;
-      state.mode = btn.dataset.mode;
-      newDraft();
+    // Start screen: choose mode, tier / rules, then Start
+    $("setupScreen").addEventListener("click", function (e) {
+      const modeBtn = e.target.closest("[data-setup-mode]");
+      if (modeBtn) { state.mode = modeBtn.dataset.setupMode; render(); return; }
+      const tierBtn = e.target.closest("[data-tier]");
+      if (tierBtn) { state.options.tier = tierBtn.dataset.tier; render(); return; }
+      if (e.target.id === "startDraftBtn") {
+        state.started = true;
+        state.tab = "history";
+        newDraft();
+        window.scrollTo(0, 0);
+      }
     });
-
-    // Rank tier / custom options (these elements are re-created, so listen on the parent)
-    $("modeOptions").addEventListener("change", function (e) {
+    $("setupScreen").addEventListener("change", function (e) {
       const id = e.target.id;
-      if (id === "tierSelect") state.options.tier = e.target.value;
       if (id === "bansSelect") state.options.bansPerTeam = Number(e.target.value);
       if (id === "firstSelect") state.options.firstTeam = e.target.value;
       if (id === "banStyleSelect") state.options.banStyle = e.target.value;
-      if (state.draft.actions.length && !confirm("Changing settings starts a new draft. Continue?")) { render(); return; }
-      newDraft();
+    });
+
+    // While drafting: go back to the start screen
+    $("changeModeBtn").addEventListener("click", function () {
+      if (state.draft.actions.length && !E.isComplete(state.draft) &&
+          !confirm("Leave this draft and choose another mode? The current draft will be lost.")) return;
+      state.started = false;
+      save();
+      render();
+      window.scrollTo(0, 0);
     });
 
     $("undoBtn").addEventListener("click", undo);
@@ -234,10 +249,9 @@
 
     // Filters
     $("searchInput").addEventListener("input", function (e) { state.filters.search = e.target.value.trim(); render(); });
-    [["laneFilter", "lane"], ["roleFilter", "role"], ["damageFilter", "damage"], ["styleFilter", "style"]].forEach(function (pair) {
+    [["laneFilter", "lane"], ["roleFilter", "role"]].forEach(function (pair) {
       $(pair[0]).addEventListener("change", function (e) { state.filters[pair[1]] = e.target.value; render(); });
     });
-    $("sortSelect").addEventListener("change", function (e) { state.sortBy = e.target.value; render(); });
 
     // Hero grid: click = select, double-click = lock in
     $("heroGrid").addEventListener("click", function (e) {
