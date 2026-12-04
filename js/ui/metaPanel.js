@@ -31,11 +31,13 @@
       '<b class="combo-rate">' + pct(c.stats.rawRate) + '</b><span class="muted small">' + c.stats.n + " games</span></li>";
   }
 
-  // Drag board: columns S-F + "Not ranked". Heroes are moved by tierDrag.js.
-  function tierBoard(filterRole) {
-    const mine = MLBB.myTiers.load();
+  // Drag board for ONE lane: columns S-F + "Not ranked". Heroes are moved by tierDrag.js.
+  // Shows the heroes that play this lane (+ any other hero already ranked here,
+  // or every hero when showAll is ticked).
+  function tierBoard(lane, showAll) {
+    const mine = MLBB.myTiers.forLane(lane);
     const heroes = MLBB.heroes
-      .filter(function (h) { return !filterRole || h.roles.indexOf(filterRole) !== -1; })
+      .filter(function (h) { return showAll || mine[h.id] || h.lanes.indexOf(lane) !== -1; })
       .slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
     function chip(h) {
       return '<div class="tl-hero" data-tl-hero="' + h.id + '" title="' + ui.escapeHtml(h.name) + '">' +
@@ -131,32 +133,40 @@
   }
 
   /* ---------- MY HEROES tab: comfort heroes + my tier list ---------- */
-  function renderMyHeroesTab(container, tierFilter) {
+  // opts = { role (comfort filter), lane (tier list lane), showAll (tier list: every hero) }
+  function renderMyHeroesTab(container, opts) {
     const roleOptions = ['<option value="">All roles</option>'].concat(MLBB.ROLES.map(function (r) {
-      return '<option value="' + r + '"' + (tierFilter === r ? " selected" : "") + ">" + r + "</option>";
+      return '<option value="' + r + '"' + (opts.role === r ? " selected" : "") + ">" + r + "</option>";
     })).join("");
+    const lane = opts.lane;
 
     container.innerHTML =
-      '<div class="meta-controls"><label class="small muted">Show role ' +
-        '<select id="tierFilterSelect">' + roleOptions + "</select></label></div>" +
+      // ---- 1. My tier list (one per lane) ----
+      "<h4>MY TIER LIST</h4>" +
+      '<p class="small muted">A hero can be strong in one lane and weak in another (e.g. Fredrinn: Jungle A, Roam D), so every lane ' +
+        "has its own tier list. Choose a lane, then sort its heroes. The number under each tier is the bonus it adds to suggestions " +
+        "(the hero's best tier among the lanes your team still has open). Saved in this browser.</p>" +
+      '<div class="seg tl-lanes">' + MLBB.LANES.map(function (l) {
+        const n = MLBB.myTiers.count(l);
+        return '<button data-tier-lane="' + l + '"' + (l === lane ? ' class="active"' : "") + ">" + l +
+          (n ? ' <small class="muted">' + n + "</small>" : "") + "</button>";
+      }).join("") + "</div>" +
+      '<div class="meta-controls">' +
+        '<button class="btn btn-small" id="copyTiersBtn">Start ' + lane + ' from the META tier list</button>' +
+        '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear ' + lane + "</button>" +
+        '<label class="small muted"><input type="checkbox" id="tierShowAll"' + (opts.showAll ? " checked" : "") + "> Show heroes from other lanes too</label>" +
+      "</div>" +
+      tierBoard(lane, opts.showAll) +
 
-      // ---- 1. My comfort heroes ----
+      // ---- 2. My comfort heroes ----
       "<h4>MY COMFORT HEROES</h4>" +
       '<p class="small muted">Heroes you play well. A hero you master often beats a META hero you rarely play. ' +
         "Your picks get: ★ +" + MLBB.rules.BONUS.comfort[1] + ", ★★ +" + MLBB.rules.BONUS.comfort[2] + ", ★★★ +" + MLBB.rules.BONUS.comfort[3] +
         ". In your ban suggestions they go <b>down</b> by the same amount (don't ban your own hero). " +
         "“Your team” is the team chosen in <b>For:</b> above the suggestions. You have <b>" + MLBB.myComfort.count() + "</b> comfort heroes.</p>" +
-      comfortEditor(tierFilter) +
-
-      // ---- 2. My tier list ----
-      "<h4>MY TIER LIST</h4>" +
-      '<p class="small muted">Sort heroes into your own tiers, e.g. from a tier-list video you trust. The number under each tier is the bonus ' +
-        "it adds to suggestions. Saved in this browser. You have ranked <b>" + MLBB.myTiers.count() + "</b> heroes.</p>" +
-      '<div class="meta-controls">' +
-        '<button class="btn btn-small" id="copyTiersBtn">Start from the META tier list</button>' +
-        '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear my tiers</button>' +
-      "</div>" +
-      tierBoard(tierFilter);
+      '<div class="meta-controls"><label class="small muted">Show role ' +
+        '<select id="tierFilterSelect">' + roleOptions + "</select></label></div>" +
+      comfortEditor(opts.role);
   }
 
   MLBB.metaPanel = { renderMetaTab: renderMetaTab, renderMyHeroesTab: renderMyHeroesTab };

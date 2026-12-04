@@ -32,7 +32,7 @@
         "(e.g. you have Estes → Fredrinn and Kimmy). 70%+ win rate = full bonus, 50% = 0.</td></tr>" +
       "<tr><td>Steal pick</td><td>0 to +" + B.steal + "</td><td>The hero completes a winning combo for the <b>enemy</b> — pick it so they can't.</td></tr>" +
       "<tr><td>Ban priority</td><td>0 to +" + B.banPriority + "</td><td>Ban suggestions only: how often the hero is banned in recorded games.</td></tr>" +
-      "<tr><td>My tier list</td><td>" + B.myTier.F + " to +" + B.myTier.S + "</td><td>Your own tiers in the <b>My Heroes</b> tab: S +" + B.myTier.S + ", A +" + B.myTier.A +
+      "<tr><td>My tier list</td><td>" + B.myTier.F + " to +" + B.myTier.S + "</td><td>Your own tiers <b>per lane</b> in the <b>My Heroes</b> tab (best tier among your open lanes): S +" + B.myTier.S + ", A +" + B.myTier.A +
         ", B +" + B.myTier.B + ", C 0, D " + B.myTier.D + ", E " + B.myTier.E + ", F " + B.myTier.F + ".</td></tr>" +
       "<tr><td>Comfort hero</td><td>+" + B.comfort[1] + " to +" + B.comfort[3] + "</td><td>Heroes you play well (★ +" + B.comfort[1] + ", ★★ +" + B.comfort[2] +
         ", ★★★ +" + B.comfort[3] + ") — added to <b>your</b> team's picks only. In your ban suggestions they go down by the same amount. " +

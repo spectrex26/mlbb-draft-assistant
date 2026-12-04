@@ -24,7 +24,9 @@
     advise: "auto",       // "auto" | "blue" | "red"
     tab: "history",
     learned: null,
-    tierFilter: "",       // My Tier List editor: role filter
+    tierFilter: "",       // My Heroes: comfort heroes role filter
+    tierLane: "Jungle",   // My Heroes: which lane's tier list is shown
+    tierShowAll: false,   // My Heroes: tier list also shows heroes from other lanes
     metaGroup: "role",    // META tier list grouped by "role" or "lane"
     started: false,       // false = start screens, true = drafting
     setupStep: 1,         // start screens: 1 = Solo or Team, 2 = game mode (+ tier / rules)
@@ -238,7 +240,7 @@
     });
     const body = $("tabBody");
     if (state.tab === "history") MLBB.draftBoard.renderHistory(body, state.draft);
-    else if (state.tab === "mine") MLBB.metaPanel.renderMyHeroesTab(body, state.tierFilter);
+    else if (state.tab === "mine") MLBB.metaPanel.renderMyHeroesTab(body, { role: state.tierFilter, lane: state.tierLane, showAll: state.tierShowAll });
     else if (state.tab === "meta") MLBB.metaPanel.renderMetaTab(body, state.metaGroup);
     else if (state.tab === "team") MLBB.teamPanel.renderTeamTab(body);
     else MLBB.matchPanel.renderHelpTab(body);
@@ -426,15 +428,20 @@
       // META tier list: group switch and hero click
       const groupBtn = e.target.closest("[data-group]");
       if (groupBtn) { state.metaGroup = groupBtn.dataset.group; renderTab(); return; }
-      // My Tier List buttons
+      // My Tier List: lane switch and buttons (they work on the chosen lane only)
+      const laneBtn = e.target.closest("[data-tier-lane]");
+      if (laneBtn) { state.tierLane = laneBtn.dataset.tierLane; renderTab(); return; }
       if (e.target.id === "copyTiersBtn") {
-        if (MLBB.myTiers.count() && !confirm("Replace your tier list with the tiers calculated from recorded games?")) return;
-        MLBB.myTiers.copyFromData(); render(); toast("Copied " + MLBB.myTiers.count() + " hero tiers. Edit any you disagree with.");
+        const lane = state.tierLane;
+        if (MLBB.myTiers.count(lane) && !confirm("Replace your " + lane + " tier list with the " + lane + " tiers from recorded games?")) return;
+        MLBB.myTiers.copyFromData(lane); render();
+        toast("Copied " + MLBB.myTiers.count(lane) + " " + lane + " tiers. Drag any you disagree with.");
         return;
       }
       if (e.target.id === "clearTiersBtn") {
-        if (!confirm("Clear your whole tier list?")) return;
-        MLBB.myTiers.clear(); render(); toast("Your tier list is cleared.");
+        const lane = state.tierLane;
+        if (!confirm("Clear your " + lane + " tier list?")) return;
+        MLBB.myTiers.clear(lane); render(); toast("Your " + lane + " tier list is cleared.");
         return;
       }
       const metaHero = e.target.closest(".meta-hero[data-hero], .meta-hero-link[data-hero]");
@@ -469,7 +476,7 @@
     });
     // My Tier List: heroes are dragged between tiers (js/ui/tierDrag.js)
     MLBB.tierDrag.attach($("tabBody"), function (heroId, tier) {
-      MLBB.myTiers.set(heroId, tier);
+      MLBB.myTiers.set(heroId, tier, state.tierLane);
       render();
     });
     $("tabBody").addEventListener("change", function (e) {
@@ -480,6 +487,7 @@
         return;
       }
       if (e.target.id === "tierFilterSelect") { state.tierFilter = e.target.value; renderTab(); return; }
+      if (e.target.id === "tierShowAll") { state.tierShowAll = e.target.checked; renderTab(); return; }
       if (e.target.id === "teamImportInput" && e.target.files[0]) {
         const reader = new FileReader();
         reader.onload = function () {

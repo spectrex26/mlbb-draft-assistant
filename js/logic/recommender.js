@@ -373,12 +373,16 @@ window.MLBB = window.MLBB || {};
     return { points: pts, max: R.BONUS.comfort[3], reasons: ["+ Your comfort hero (" + label + ") — you play it well"] };
   }
 
-  // MY TIER LIST: the player's own tiers
-  function bonusMyTier(hero) {
-    const tier = MLBB.myTiers ? MLBB.myTiers.get(hero.id) : null;
-    if (!tier) return null;
-    const points = R.BONUS.myTier[tier] || 0;
-    return { points: points, max: R.BONUS.myTier.S, reasons: [(points >= 0 ? "+ " : "– ") + "Your tier list: " + tier] };
+  // MY TIER LIST: the player's own tiers, one list per lane.
+  // Uses the best tier the player gave the hero in a lane that is still open
+  // for this team (also lanes the player added the hero to, e.g. Fredrinn Roam).
+  function bonusMyTier(hero, ctx) {
+    if (!MLBB.myTiers) return null;
+    const found = MLBB.myTiers.best(hero.id, ctx.openLanes.length ? ctx.openLanes : [ctx.lane]);
+    if (!found) return null;
+    const points = R.BONUS.myTier[found.tier] || 0;
+    return { points: points, max: R.BONUS.myTier.S, tier: found.tier, lane: found.lane,
+      reasons: [(points >= 0 ? "+ " : "– ") + "Your tier list: " + found.lane + " " + found.tier] };
   }
 
   /* ================= PUBLIC FUNCTIONS ================= */

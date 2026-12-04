@@ -162,7 +162,7 @@
       safe("learning", function () {
         const H = MLBB.matchHistory, PA = MLBB.proAnalysis;
         const backup = localStorage.getItem("mlbbDraft.matches.v1"); // protect real data
-        const tierBackup = localStorage.getItem("mlbbDraft.myTiers.v1");
+        const tierBackup = localStorage.getItem("mlbbDraft.myTiers.v2");
         try {
           H.clearAll();
           // The example: teams with Kimmy + Estes + Fredrinn keep winning (random other heroes)
@@ -210,6 +210,22 @@
           MLBB.myTiers.set(id("Sun"), "");
           check("Removing a tier removes the bonus", !MLBB.myTiers.get(id("Sun")));
 
+          // Tier list per lane: Fredrinn Jungle A, Roam D -> uses the best OPEN lane
+          const fr = MLBB.heroById[id("Fredrinn")];
+          MLBB.myTiers.set(fr.id, "A", "Jungle");
+          MLBB.myTiers.set(fr.id, "D", "Roam");
+          const ctxAll = REC.buildContext(E.createDraft("tournament", {}), "blue");
+          const frAll = part(REC.scoreHero(fr.id, ctxAll), "myTier");
+          check("Per-lane tiers: Jungle open → Fredrinn gets Jungle A (+" + MLBB.rules.BONUS.myTier.A + ")",
+            frAll && frAll.points === MLBB.rules.BONUS.myTier.A && frAll.lane === "Jungle", frAll ? frAll.reasons[0] : "none");
+          const ctxNoJungle = REC.buildContext(E.createDraft("tournament", {}), "blue");
+          ctxNoJungle.openLanes = ctxNoJungle.openLanes.filter(function (l) { return l !== "Jungle"; });
+          const frRoam = part(REC.scoreHero(fr.id, ctxNoJungle), "myTier");
+          check("Per-lane tiers: Jungle taken → Fredrinn uses Roam D (" + MLBB.rules.BONUS.myTier.D + ")",
+            frRoam && frRoam.tier === "D" && frRoam.lane === "Roam" && frRoam.points === MLBB.rules.BONUS.myTier.D, frRoam ? frRoam.reasons[0] : "none");
+          check("Per-lane tiers: details list both lanes", MLBB.myTiers.allFor(fr.id).Jungle === "A" && MLBB.myTiers.allFor(fr.id).Roam === "D");
+          MLBB.myTiers.clear();
+
           const exported = H.exportJSON();
           H.clearAll();
           const imp = H.importJSON(exported);
@@ -219,8 +235,8 @@
         } finally {
           if (backup === null) localStorage.removeItem("mlbbDraft.matches.v1");
           else localStorage.setItem("mlbbDraft.matches.v1", backup);
-          if (tierBackup === null) localStorage.removeItem("mlbbDraft.myTiers.v1");
-          else localStorage.setItem("mlbbDraft.myTiers.v1", tierBackup);
+          if (tierBackup === null) localStorage.removeItem("mlbbDraft.myTiers.v2");
+          else localStorage.setItem("mlbbDraft.myTiers.v2", tierBackup);
           PA.reset();
         }
       });

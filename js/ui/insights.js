@@ -43,7 +43,7 @@
     const lane = part("lane");
     if (lane && lane.points === 0) tags.push({ text: "Lane taken", good: false });
     const mine = part("myTier");
-    if (mine) tags.push({ text: "Your tier " + MLBB.myTiers.get(r.heroId), good: mine.points >= 0 });
+    if (mine) tags.push({ text: "Your tier " + mine.tier + " (" + mine.lane + ")", good: mine.points >= 0 });
     // Comfort first: it's the player's own choice, so always show it
     const comfort = part("comfort");
     if (comfort) tags.unshift(comfort.points > 0
@@ -192,7 +192,7 @@
     }
     const PA = MLBB.proAnalysis;
     const s = info.proStats;
-    const myTier = MLBB.myTiers ? MLBB.myTiers.get(h.id) : null;
+    const myTiers = MLBB.myTiers ? MLBB.myTiers.allFor(h.id) : {};   // { lane: tier }
 
     // 1. Who is this hero (short)
     const head =
@@ -202,7 +202,7 @@
           h.roles.map(function (r) { return '<span class="tag">' + r + "</span>"; }).join("") +
           '<span class="tag">' + h.lanes.join(" / ") + "</span>" +
           '<span class="tag tag-' + h.damage.toLowerCase() + '">' + h.damage + "</span>" +
-          (myTier ? '<span class="tag">Your tier: ' + myTier + "</span>" : "") +
+          Object.keys(myTiers).map(function (l) { return '<span class="tag">Your tier: ' + l + " " + myTiers[l] + "</span>"; }).join("") +
         "</div>" +
         (s ? '<p class="small hd-rates">Picked <b>' + pct(s.pickRate) + "</b> · Banned <b>" + pct(s.banRate) + "</b> · Wins <b>" + pct(s.winRate) + "</b>" +
           (s.patchChange ? ' · <span class="c-' + s.patchChange.type + '">' + s.patchChange.type + " in patch " + s.patchChange.patch + "</span>" : "") + "</p>" : "") +
