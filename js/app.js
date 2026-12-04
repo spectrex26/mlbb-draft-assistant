@@ -467,15 +467,15 @@
       }
       if (e.target.id === "leaveTeamBtn") { removeTeam(true); return; }
     });
+    // My Tier List: heroes are dragged between tiers (js/ui/tierDrag.js)
+    MLBB.tierDrag.attach($("tabBody"), function (heroId, tier) {
+      MLBB.myTiers.set(heroId, tier);
+      render();
+    });
     $("tabBody").addEventListener("change", function (e) {
-      // My Tier List: one hero's tier, or the role filter
+      // My Heroes: comfort stars, or the role filter
       if (e.target.classList.contains("my-comfort-select")) {
         MLBB.myComfort.set(Number(e.target.dataset.hero), Number(e.target.value));
-        render();
-        return;
-      }
-      if (e.target.classList.contains("my-tier-select")) {
-        MLBB.myTiers.set(Number(e.target.dataset.hero), e.target.value);
         render();
         return;
       }

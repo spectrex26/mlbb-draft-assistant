@@ -32,13 +32,13 @@ window.MLBB = window.MLBB || {};
              Taking it denies their combo. 70%+ = full +6.
      banPriority: ban suggestions only — the most-banned hero in recorded
              games gets the full +10, others in proportion to their ban rate.
-     myTier: the player's own tier list (META Tier List tab).
+     myTier: the player's own tier list (My Heroes tab).
      comfort: the player's comfort heroes (1-3 stars).                  */
   const BONUS = {
     combo: 10,
     steal: 6,
     banPriority: 10,
-    myTier: { S: 6, A: 4, B: 2, C: 0, D: -2 },
+    myTier: { S: 6, A: 4, B: 2, C: 0, D: -2, E: -3, F: -4 },
     // Comfort heroes (stars): added to YOUR team's picks; in YOUR ban
     // suggestions the same amount is taken away (don't ban your own hero)
     comfort: { 1: 3, 2: 6, 3: 10 }

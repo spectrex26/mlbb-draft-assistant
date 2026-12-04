@@ -31,18 +31,26 @@
       '<b class="combo-rate">' + pct(c.stats.rawRate) + '</b><span class="muted small">' + c.stats.n + " games</span></li>";
   }
 
-  function tierEditor(filterRole) {
+  // Drag board: columns S-F + "Not ranked". Heroes are moved by tierDrag.js.
+  function tierBoard(filterRole) {
     const mine = MLBB.myTiers.load();
-    const heroes = MLBB.heroes.filter(function (h) { return !filterRole || h.roles.indexOf(filterRole) !== -1; });
-    const opts = ["", "S", "A", "B", "C", "D"];
-    return '<div class="tier-editor">' + heroes.map(function (h) {
-      const cur = mine[h.id] || "";
-      return '<label class="tier-edit' + (cur ? " has-tier tier-" + cur : "") + '">' + ui.avatar(h, "sm") +
-        "<span>" + h.name + "</span>" +
-        '<select class="my-tier-select" data-hero="' + h.id + '">' +
-        opts.map(function (t) { return '<option value="' + t + '"' + (t === cur ? " selected" : "") + ">" + (t || "–") + "</option>"; }).join("") +
-        "</select></label>";
-    }).join("") + "</div>";
+    const heroes = MLBB.heroes
+      .filter(function (h) { return !filterRole || h.roles.indexOf(filterRole) !== -1; })
+      .slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    function chip(h) {
+      return '<div class="tl-hero" data-tl-hero="' + h.id + '" title="' + ui.escapeHtml(h.name) + '">' +
+        ui.avatar(h, "sm") + "<span>" + h.name + "</span></div>";
+    }
+    function inTier(t) { return heroes.filter(function (h) { return (mine[h.id] || "") === t; }).map(chip).join(""); }
+    return '<div class="tl-board">' + MLBB.myTiers.TIERS.map(function (t) {
+        const pts = MLBB.rules.BONUS.myTier[t];
+        return '<div class="tl-col" data-tier-drop="' + t + '">' +
+          '<div class="tl-head tier-' + t + '">' + t + '<small>' + (pts > 0 ? "+" : "") + pts + "</small></div>" +
+          '<div class="tl-items">' + inTier(t) + "</div></div>";
+      }).join("") + "</div>" +
+      '<div class="tl-pool" data-tier-drop="">' +
+        '<div class="tl-pool-head">Not ranked — drag a hero into a tier (on a phone: hold, then drag · or tap a hero, then tap a tier)</div>' +
+        '<div class="tl-items">' + inTier("") + "</div></div>";
   }
 
   // Comfort stars for every hero (filtered by the same role filter); comfort heroes first
@@ -142,14 +150,13 @@
 
       // ---- 2. My tier list ----
       "<h4>MY TIER LIST</h4>" +
-      '<p class="small muted">Your own tiers, e.g. from a tier-list video you trust. They add a bonus to suggestions: ' +
-        "S +" + MLBB.rules.BONUS.myTier.S + ", A +" + MLBB.rules.BONUS.myTier.A + ", B +" + MLBB.rules.BONUS.myTier.B +
-        ", C 0, D " + MLBB.rules.BONUS.myTier.D + ". Saved in this browser. You have set <b>" + MLBB.myTiers.count() + "</b> heroes.</p>" +
+      '<p class="small muted">Sort heroes into your own tiers, e.g. from a tier-list video you trust. The number under each tier is the bonus ' +
+        "it adds to suggestions. Saved in this browser. You have ranked <b>" + MLBB.myTiers.count() + "</b> heroes.</p>" +
       '<div class="meta-controls">' +
         '<button class="btn btn-small" id="copyTiersBtn">Start from the META tier list</button>' +
         '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear my tiers</button>' +
       "</div>" +
-      tierEditor(tierFilter);
+      tierBoard(tierFilter);
   }
 
   MLBB.metaPanel = { renderMetaTab: renderMetaTab, renderMyHeroesTab: renderMyHeroesTab };

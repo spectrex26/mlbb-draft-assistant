@@ -70,7 +70,7 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 | Combo | −5 to +10 | recorded winning pair/trio with heroes your team already picked |
 | Steal pick | 0 to +6 | hero completes a recorded winning combo for the enemy — take it first |
 | Ban priority | 0 to +10 | ban suggestions only: how often the hero is banned in recorded games |
-| My tier list | −2 to +6 | your own S/A/B/C/D tiers (My Heroes tab) |
+| My tier list | −4 to +6 | your own S–F tiers, sorted by dragging heroes in the My Heroes tab (S +6, A +4, B +2, C 0, D −2, E −3, F −4) |
 | Comfort hero | +3 / +6 / +10 | heroes you play well (★ / ★★ / ★★★), your team's picks only; same amount taken off in your ban suggestions |
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
@@ -130,7 +130,7 @@ heroes beat which. Win rates are smoothed (5 imaginary games at 50%) so a few ga
 Saved results are uploaded to the shared online database (below), so everyone learns from them. Users
 can't delete shared data; only the developer can, in the Supabase dashboard.
 
-**⭐ My Heroes** tab: each player sets their comfort heroes (★ stars) and their own tier list. These are
+**⭐ My Heroes** tab: each player sets their comfort heroes (★ stars) and sorts their own tier list by dragging heroes into S–F (or tap a hero, then a tier). These are
 saved on their device and only change their own suggestions.
 
 ## Online data (Supabase, free plan)

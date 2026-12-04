@@ -1,17 +1,17 @@
 /* =====================================================================
    MY TIER LIST  (js/logic/myTiers.js)
    ---------------------------------------------------------------------
-   The player's own tier list (S, A, B, C, D) — for example copied from
-   a tier list video they trust. Saved in this browser.
+   The player's own tier list (S, A, B, C, D, E, F), sorted by dragging heroes
+   in the My Heroes tab (e.g. from a tier list video). Saved in this browser.
    The recommender adds MLBB.rules.BONUS.myTier points for it:
-     S +6, A +4, B +2, C 0, D -2   (heroes without a tier: 0)
+     S +6, A +4, B +2, C 0, D -2, E -3, F -4   (heroes without a tier: 0)
    ===================================================================== */
 
 window.MLBB = window.MLBB || {};
 
 (function () {
   const KEY = "mlbbDraft.myTiers.v1";
-  const TIERS = ["S", "A", "B", "C", "D"];
+  const TIERS = ["S", "A", "B", "C", "D", "E", "F"];
 
   function load() {
     try {
@@ -34,13 +34,12 @@ window.MLBB = window.MLBB || {};
 
   function count() { return Object.keys(load()).length; }
 
-  /* Start from the tiers calculated from recorded games (main role).
-     E and F from the data become D (the player's list only goes to D). */
+  /* Start from the tiers calculated from recorded games (main role). */
   function copyFromData() {
     const t = {};
     MLBB.heroes.forEach(function (h) {
       const tier = MLBB.proAnalysis.heroTier(h.id);
-      if (tier) t[h.id] = tier === "E" || tier === "F" ? "D" : tier;
+      if (tier) t[h.id] = tier;
     });
     save(t);
   }
