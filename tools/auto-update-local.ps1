@@ -65,11 +65,23 @@ if ($LASTEXITCODE -eq 0) {
   ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
 if ($LASTEXITCODE -ne 0) { Write-Log "STOPPED: could not save the commit (nothing uploaded)"; exit 1 }
 & $git push --quiet 2>&1 | ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
+if ($LASTEXITCODE -ne 0) {
+  # GitHub got something newer meanwhile (e.g. the other computer uploaded today).
+  # Put our data on top of it and try once more.
+  & $git pull --quiet --rebase --autostash 2>&1 | ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
+  if ($LASTEXITCODE -ne 0) { & $git rebase --abort 2>$null }
+  & $git push --quiet 2>&1 | ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
+}
 
 # Double-check the upload really reached GitHub
 & $git fetch --quiet 2>$null
 $local = (& $git rev-parse HEAD).Trim()
 $remote = (& $git rev-parse "@{u}").Trim()
-if ($local -ne $remote) { Write-Log "STOPPED: upload to GitHub failed (will retry tomorrow)"; exit 1 }
+if ($local -ne $remote) {
+  # Don't leave an unsent commit behind: go back to GitHub's version (your
+  # own unfinished edits are kept); tomorrow's run collects the data again.
+  & $git reset --quiet --keep "@{u}" 2>$null
+  Write-Log "STOPPED: upload to GitHub failed (will retry tomorrow)"; exit 1
+}
 Write-Log "Uploaded new data ($($local.Substring(0,7))). GitHub will publish the website in about a minute. Done."
 exit 0

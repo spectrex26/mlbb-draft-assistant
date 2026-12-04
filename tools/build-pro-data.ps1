@@ -55,6 +55,12 @@ function Get-HeroId([string]$code) {
     $ak = ($alias.ToLower() -replace "[^a-z0-9]", "")
     if ($nameToId.ContainsKey($ak)) { return $nameToId[$ak] }
   }
+  # Automatic guess for a new nickname: it must be the START of exactly ONE
+  # hero name (e.g. "hira" -> Hirara). Ambiguous ones ("val") are not guessed.
+  if ($k.Length -ge 3) {
+    $hits = @($nameToId.Keys | Where-Object { $_.StartsWith($k) })
+    if ($hits.Count -eq 1) { return $nameToId[$hits[0]] }
+  }
   $script:unknown[$raw] = 1 + [int]$script:unknown[$raw]
   return $null
 }

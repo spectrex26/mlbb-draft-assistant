@@ -41,7 +41,8 @@ The rule: **data** (what heroes are) is separate from **logic** (how to score) a
 
 ## Adding a new hero
 
-Open `js/data/heroes.js` and add one line at the bottom of the list, with the next unused id:
+New heroes are added **automatically** every day from the official hero list (see *Automatic updates*).
+To add or correct one by hand, open `js/data/heroes.js` and add one line at the bottom of the list, with the next unused id:
 
 ```js
 hero(134, "NewHero", ["Fighter"], ["EXP"], ["Teamfight"], "Physical", "Mid",
@@ -100,7 +101,7 @@ Cambodia, MENA, MTC Türkiye, M7 and MSC 2026) and 18 patches, all from
 - **META Tier List tab**: S–F tiers per role or lane, the top winning combos, and **My Tier List**
   (your own tiers, which add a bonus to suggestions).
 - Recent games count more (half weight every 90 days). Games played before a hero's buff/nerf count less.
-- Patches released in the last 21 days of data are "predicted": buff +8, nerf −8, revamp +4.
+- Patch changes **learn from data**: right after a buff/nerf the hero gets a small guess (buff +4, nerf −4, revamp 0) that fades with every game played after the patch and is gone after 15 games. After that only real post-patch data (pick, ban, win) counts, so a buff nobody picks does not raise the hero.
 
 ### Refreshing the pro data (e.g. after a new MPL season or patch)
 
@@ -140,7 +141,7 @@ friends. A shared online database for all users is a planned next stage.
 
 The key in `cloud.js` is the **publishable** key (meant to be public). Never put a secret / service_role key
 in the website. If you change the database rules, edit `supabase/setup.sql` and run it again in the
-Supabase **SQL Editor**. Free projects pause after a week without visits; wake it up in the Supabase dashboard.
+Supabase **SQL Editor**. Free projects pause after a week without visits; the daily GitHub update pings it so that doesn't happen.
 
 ## Install it like an app (free, no app store)
 
@@ -154,22 +155,41 @@ whenever the website is updated. Icons are made by `tools\make-icons.ps1`.
 
 ## Automatic updates (nothing to run by hand)
 
-`.github/workflows/auto-update.yml` runs on GitHub every day at **04:00 Malaysia time**. It:
+Two parts work together, every day, by themselves:
 
+**A. Your home computer(s)** — Windows Task Scheduler runs `tools\auto-update-local.ps1` at 03:30
+(or as soon as the computer is switched on). Liquipedia blocks GitHub's servers, so this part must run at home. It:
 1. downloads new **patches** (buffs, nerfs, adjustments, revamps),
-2. finds the **latest MPL season** of every region and the **2 latest international events** (M-Series / MSC) by itself and downloads their games,
-3. downloads missing **hero portraits**,
-4. checks the data — if it looks broken, nothing is saved and the website keeps the last good version,
-5. saves the new data and **publishes the website**.
+2. finds the **latest MPL season** of every region and the **2 latest international events** by itself and downloads their games
+   (new hero nicknames are matched automatically when they clearly fit one hero),
+3. checks the data — if it looks broken, nothing is uploaded and the website keeps the last good version,
+4. uploads the new data to GitHub. If two computers upload the same day, the second one re-tries on top of the first.
 
-META, tier lists, combos and suggestion scores are recalculated from the new data automatically.
+**B. GitHub** (`.github/workflows/auto-update.yml`, 04:00 Malaysia time and after every upload):
+1. **adds new heroes** from the official hero list (`tools\sync-heroes.ps1`): name, role, lane, speciality and damage type
+   are official; the 0–3 ratings are estimated from the official bars and marked "verify",
+2. downloads missing **hero portraits**,
+3. pings the Supabase database so the free project never pauses,
+4. **publishes the website**.
 
-**What still needs a person** (GitHub opens an *Issue* and emails you):
-- **a new hero is released** — its ratings (CC, burst, lanes…) must be judged, so it is not guessed automatically;
-- **a hero is revamped** — its ratings may need updating;
-- **an unknown hero nickname** appears in pro data.
+META, tier lists, combos and suggestion scores are recalculated from the new data automatically. Revamped heroes
+need nothing: games before the patch count only 20% for them.
 
-To run the update right now: GitHub → *Actions* tab → *Auto-update data and publish* → *Run workflow*.
+**Nothing needs a person.** The only possible e-mail (a GitHub *Issue*) is an unknown hero nickname in pro data;
+only those few games are skipped, so it can be ignored. The issue explains a 2-minute optional fix on github.com.
+
+### Setting up another computer (one time)
+
+On the other Windows PC, open **PowerShell** and paste this one line, then sign in to GitHub when the browser asks:
+
+```powershell
+irm https://raw.githubusercontent.com/spectrex26/mlbb-draft-assistant/main/tools/setup-this-pc.ps1 -OutFile "$env:TEMP\mlbb-setup.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\mlbb-setup.ps1"
+```
+It installs Git if needed, downloads the project to `C:\Users\<you>\MLBB-Draft-Assistant`, installs the daily task and
+runs the update once. To stop the daily task on a computer:
+`powershell -ExecutionPolicy Bypass -File tools\install-daily-task.ps1 -Remove`
+
+To run the GitHub part right now: GitHub → *Actions* tab → *Auto-update data and publish* → *Run workflow*.
 
 ## Live website
 

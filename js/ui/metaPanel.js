@@ -112,7 +112,7 @@
       (patchInfo ? '<div class="patch-box">' + patchInfo + "</div>" : "") +
       '<div class="tier-scroll"><table class="tier-table"><thead>' + header + "</thead><tbody>" + rows + "</tbody></table></div>" +
       '<p class="small muted"><b>How tiers are made:</b> META score = 55 × pick+ban presence + 30 × win rate + 15 × trend ± latest-patch prediction ' +
-        "(buff +8, nerf −8, revamp +4). Inside each " + groupBy + ": S = top 10%, A 15%, B 20%, C 20%, D 15%, E 10%, F 10%. " +
+        "(a small buff +4 / nerf −4 guess right after a patch, which fades as post-patch games come in and is gone after " + MLBB.proAnalysis.SETTINGS.PATCH_FADE_GAMES + " games — then only real data counts). Inside each " + groupBy + ": S = top 10%, A 15%, B 20%, C 20%, D 15%, E 10%, F 10%. " +
         "Faded heroes have few games. An estimate from recorded games, not an official tier list.</p>" +
 
       // ---- 2. Winning combos ----

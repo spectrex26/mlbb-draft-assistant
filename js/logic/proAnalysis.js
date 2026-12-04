@@ -27,7 +27,8 @@
       + 30 x win rate   (40% -> 0 ... 60% -> 1)
       + 15 x trend      (falling -> 0, flat -> 0.5, rising -> 1)
       + patch prediction for patches the data hasn't absorbed yet
-        (buff +8, nerf -8, revamp +4, adjust 0)
+        (small first guess: buff +4, nerf -4, revamp 0; it fades with every game
+        played after the patch and is gone after PATCH_FADE_GAMES games)
 
    TIER per role/lane by rank inside that role:
       S top 10% | A next 15% | B 20% | C 20% | D 15% | E 10% | F 10%
@@ -43,7 +44,8 @@ window.MLBB = window.MLBB || {};
   const SETTINGS = {
     HALF_LIFE_DAYS: 90,
     PATCH_FACTOR: { buff: 0.5, nerf: 0.5, adjust: 0.75, revamp: 0.2 },
-    PATCH_PREDICTION: { buff: 8, nerf: -8, revamp: 4, adjust: 0 },
+    PATCH_PREDICTION: { buff: 4, nerf: -4, revamp: 0, adjust: 0 },  // small first guess only
+    PATCH_FADE_GAMES: 15,    // ...gone after the hero has 15 games since the patch (data decides)
     LATEST_PATCHES: 5,       // only use games played in the latest 5 patches (older META is ignored)
     COUNT_HOTFIXES: false,   // false: "2.2.16a"-style hotfixes don't count as a separate patch
     USER_GAME_WEIGHT: 2,     // one logged user match counts like 2 pro games
@@ -229,17 +231,33 @@ window.MLBB = window.MLBB || {};
     // ---- META score ----
     let maxPresence = 0;
     Object.values(result.heroes).forEach(function (s) { maxPresence = Math.max(maxPresence, s.presence); });
-    const newChanges = {};
-    result.newPatches.forEach(function (p) {
-      Object.keys(p.changes).forEach(function (id) { newChanges[id] = { type: p.changes[id], patch: p.name }; });
+    /* Patch guess that LEARNS: right after a buff/nerf the hero gets a small
+       guess (PATCH_PREDICTION). Every game played with the hero after that
+       patch makes the guess smaller; after PATCH_FADE_GAMES games it is gone
+       and the score comes only from real post-patch data (pick, ban, win).
+       So a buff that nobody picks does NOT push the hero up.              */
+    const latestChange = {};
+    patches.forEach(function (p) {            // oldest -> newest, so the newest change wins
+      Object.keys(p.changes).forEach(function (id) {
+        latestChange[id] = { type: p.changes[id], patch: p.name, time: toTime(p.release) };
+      });
     });
     Object.values(result.heroes).forEach(function (s) {
       const presenceN = maxPresence ? s.presence / maxPresence : 0;
       const winN = clamp((s.winRate - 0.40) / 0.20, 0, 1);
       const trendN = clamp(0.5 + s.trend * 2.5, 0, 1);
-      const change = newChanges[s.heroId];
-      s.patchChange = change || null;
-      s.patchPoints = change ? SETTINGS.PATCH_PREDICTION[change.type] || 0 : 0;
+      const change = latestChange[s.heroId];
+      s.patchChange = null;
+      s.patchPoints = 0;
+      if (change && (!result.window || change.time >= result.window.fromTime)) {
+        // real games with this hero (picked) since that patch
+        const after = games.filter(function (g) {
+          return g.time >= change.time && (g.t1.indexOf(s.heroId) !== -1 || g.t2.indexOf(s.heroId) !== -1);
+        }).length;
+        const fade = Math.max(0, 1 - after / SETTINGS.PATCH_FADE_GAMES);
+        s.patchChange = { type: change.type, patch: change.patch, gamesSince: after, fade: fade };
+        s.patchPoints = Math.round((SETTINGS.PATCH_PREDICTION[change.type] || 0) * fade * 10) / 10;
+      }
       s.metaScore = Math.round(clamp(55 * presenceN + 30 * winN + 15 * trendN + s.patchPoints, 0, 100));
     });
 

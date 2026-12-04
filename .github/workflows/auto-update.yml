@@ -6,8 +6,8 @@
 #   - when you press "Run workflow" on the Actions tab
 #   - whenever you push changes (then it only publishes)
 #
-#  Daily: missing hero portraits (official site) -> data check + alerts
-#  -> save -> publish website.
+#  Daily: new heroes (official list) -> Supabase keep-awake -> missing
+#  hero portraits -> data check -> save -> publish website.
 #
 #  NOTE: patches and pro matches are NOT downloaded here. Liquipedia
 #  blocks GitHub's shared computers (it asked for a CAPTCHA and warned
@@ -50,6 +50,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Add new heroes from the official hero list
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\sync-heroes.ps1
+
+      - name: Keep the Supabase database awake
+        # Free Supabase projects pause after a week without activity; one small read a day prevents that
+        shell: bash
+        run: |
+          curl -s -o /dev/null -w "Supabase answered %{http_code}\n" \
+            "https://fbviamdaaqlvjnplfbmo.supabase.co/rest/v1/public_matches?select=id&limit=1" \
+            -H "apikey: sb_publishable_5WSAx76oDHnOXEVgkuji2w_9Q_2ZJOE" \
+            -H "Authorization: Bearer sb_publishable_5WSAx76oDHnOXEVgkuji2w_9Q_2ZJOE" || true
+
       - name: Download missing hero portraits
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\fetch-hero-images.ps1
@@ -65,11 +78,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add images/heroes
+          git add images/heroes js/data/heroes.js
           if git diff --cached --quiet; then
-            echo "No new portraits today."
+            echo "No new heroes or portraits today."
           else
-            git commit -m "Auto-update: hero portraits"
+            git commit -m "Auto-update: new heroes and portraits"
             git push
           fi
 

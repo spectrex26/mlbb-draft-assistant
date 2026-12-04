@@ -4,11 +4,9 @@
 #  Run after the collectors. It:
 #    1. STOPS (exit code 1) if the new data looks broken, so the website
 #       is never updated with bad data
-#    2. Looks for things a human must decide, and opens a GitHub Issue
-#       for each (GitHub emails the repository owner):
-#         - a NEW hero on the official site that heroes.js doesn't have
-#         - a hero REVAMPED in a recent patch (its ratings may be outdated)
-#         - hero nicknames in the pro data that the build didn't recognise
+#    2. Opens a GitHub Issue (GitHub emails the owner) only for hero
+#       nicknames in the pro data that could not be matched (optional fix).
+#       New heroes and revamps need no alert: they are handled automatically.
 #  Issues are only opened when GH_TOKEN is set (in GitHub Actions) and
 #  never twice for the same title. Run locally, it only prints.
 #
@@ -41,36 +39,15 @@ foreach ($m in [regex]::Matches($heroJs, 'hero\((\d+),\s*"([^"]+)"')) { $heroNam
 
 $alerts = @()   # each: @{ title; body }
 
-# a) New heroes on the official hero list
-try {
-  $body = '{"pageSize":200,"pageIndex":1,"filters":[],"sorts":[{"data":{"field":"hero_id","order":"desc"},"type":"sequence"}],"object":[]}'
-  $list = Invoke-RestMethod -Method Post -ContentType "application/json" -Body $body "https://api.gms.moontontech.com/api/gms/source/2669606/2756564"
-  foreach ($rec in $list.data.records) {
-    $name = $rec.data.hero.data.name
-    if ($name -and ($ourKeys -notcontains (Get-Key $name))) {
-      $alerts += @{
-        title = "New hero needs ratings: $name"
-        body  = "**$name** is on the official hero list (https://www.mobilelegends.com/hero) but not in ``js/data/heroes.js``.`n`n" +
-                "Until it is added, the website cannot suggest $name and pro games with $name are skipped.`n`n" +
-                "**What to do:** ask Claude: *""Add the new hero $name to heroes.js""*. Claude checks the official page, adds the hero with ratings, and the next daily update downloads the portrait automatically.`n`n" +
-                "Close this issue when it is done."
-      }
-    }
-  }
-} catch { Write-Host "Could not read the official hero list: $($_.Exception.Message)" -ForegroundColor Yellow }
-
-# b) Revamped heroes in patches from the last 60 days
+# a) New heroes: no alert any more - tools\sync-heroes.ps1 adds them
+#    automatically every day (ratings estimated, then corrected by real data).
+# b) Revamps: no alert - the META trusts games played after the patch
+#    (older games count only 20%), so the score corrects itself from data.
 $since = (Get-Date).AddDays(-60).ToString("yyyy-MM-dd")
 foreach ($pm in [regex]::Matches($patchJs, 'name:\s*"([^"]+)",\s*release:\s*"([^"]+)",\s*changes:\s*\{([^}]*)\}')) {
   if ($pm.Groups[2].Value -lt $since) { continue }
   foreach ($c in [regex]::Matches($pm.Groups[3].Value, '"(\d+)":"revamp"')) {
-    $hn = $heroNames[$c.Groups[1].Value]
-    $alerts += @{
-      title = "Hero revamped in patch $($pm.Groups[1].Value): $hn"
-      body  = "**$hn** was revamped in patch $($pm.Groups[1].Value) ($($pm.Groups[2].Value)). Its ratings in ``js/data/heroes.js`` (CC, burst, mobility, lanes...) may no longer be right.`n`n" +
-              "The META and statistics already adjust automatically (old games count only 20% for $hn).`n`n" +
-              "**What to do:** ask Claude: *""Update $hn's ratings after the revamp""*. Close this issue when it is done (or if nothing needs to change)."
-    }
+    Write-Host "Info: $($heroNames[$c.Groups[1].Value]) was revamped in patch $($pm.Groups[1].Value) - handled automatically."
   }
 }
 
@@ -80,8 +57,11 @@ if (Test-Path $unknownFile) {
   $codes = (Get-Content $unknownFile) -join ", "
   $alerts += @{
     title = "Unknown hero names in pro data: $codes"
-    body  = "The pro match collector found hero nicknames it doesn't recognise: **$codes**. Games with them are skipped.`n`n" +
-            "**What to do:** ask Claude: *""Add these hero codes to the aliases in tools/build-pro-data.ps1: $codes""*."
+    body  = "The pro match collector found hero nicknames it could not match to a hero: **$codes** (x = how often). " +
+            "Only those few games are skipped - everything else keeps working, so you can **ignore this** if you like.`n`n" +
+            "**Optional fix (2 minutes, on github.com):** open ``tools/build-pro-data.ps1``, press the pencil (Edit), find the line " +
+            "``""cecil"" = ""Cecilion""; ""rora"" = ""Aurora""`` and add the nickname and hero name the same way, " +
+            "e.g. ``; ""abc"" = ""Hero Name""``. Press *Commit changes*, then close this issue."
   }
 }
 

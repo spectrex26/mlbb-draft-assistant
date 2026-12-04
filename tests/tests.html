@@ -121,8 +121,15 @@
         check("META scores are between 0 and 100", st.every(function (s) { return s.metaScore >= 0 && s.metaScore <= 100; }));
         check("A patch the data hasn't absorbed is detected (" + all.newPatches.map(function (p) { return p.name; }).join(",") + ")", all.newPatches.length >= 1);
         const changed = st.filter(function (s) { return s.patchChange; });
-        check("Buffed heroes get +8 and nerfed heroes −8 prediction",
-          changed.every(function (s) { return s.patchPoints === PA.SETTINGS.PATCH_PREDICTION[s.patchChange.type]; }) && changed.length > 0);
+        check("Patch guess fades with post-patch games (guess × (1 − games/" + PA.SETTINGS.PATCH_FADE_GAMES + "))",
+          changed.length > 0 && changed.every(function (s) {
+            const expect = Math.round(PA.SETTINGS.PATCH_PREDICTION[s.patchChange.type] * Math.max(0, 1 - s.patchChange.gamesSince / PA.SETTINGS.PATCH_FADE_GAMES) * 10) / 10;
+            return Math.abs(s.patchPoints - expect) < 0.001;
+          }));
+        const played = changed.filter(function (s) { return s.patchChange.gamesSince >= PA.SETTINGS.PATCH_FADE_GAMES; });
+        check("A buffed/nerfed hero with " + PA.SETTINGS.PATCH_FADE_GAMES + "+ games since the patch gets NO guess (" + played.length + " heroes) — data decides",
+          played.every(function (s) { return s.patchPoints === 0; }));
+        check("A buff never adds more than +" + PA.SETTINGS.PATCH_PREDICTION.buff, st.every(function (s) { return s.patchPoints <= PA.SETTINGS.PATCH_PREDICTION.buff; }));
 
         const tl = PA.tierList("role");
         const tankCount = MLBB.heroes.filter(function (h) { return h.roles.indexOf("Tank") !== -1; }).length;
