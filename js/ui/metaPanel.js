@@ -107,6 +107,7 @@
         (stats.team
           ? " + <b>" + stats.teamGames + " training matches of 👥 " + ui.escapeHtml(stats.team.name) + "</b> (Team Mode: public matches not used)"
           : (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : " + logged matches (none yet)")) +
+        ". <b>Newest pro game: " + ui.escapeHtml(MLBB.proData && MLBB.proData.collected || "?") + "</b>" +
         ". Heroes that are picked and banned the most rank highest. Hover a hero for its numbers. " +
         'Source: <a href="https://liquipedia.net/mobilelegends" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0).</p>' +
       (patchInfo ? '<div class="patch-box">' + patchInfo + "</div>" : "") +

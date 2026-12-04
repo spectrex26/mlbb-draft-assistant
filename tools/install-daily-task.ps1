@@ -22,8 +22,10 @@ if ($Remove) {
 }
 
 $script = Join-Path $PSScriptRoot "auto-update-local.ps1"
-$action = New-ScheduledTaskAction -Execute "powershell.exe" `
-  -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $script + '"') `
+# Started through "conhost --headless" (no window at all). A hidden PowerShell started
+# directly gets closed by Windows 11 when Windows Terminal is the default terminal.
+$action = New-ScheduledTaskAction -Execute "conhost.exe" `
+  -Argument ('--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $script + '"') `
   -WorkingDirectory (Split-Path $PSScriptRoot -Parent)
 $trigger = New-ScheduledTaskTrigger -Daily -At $Time
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable `
