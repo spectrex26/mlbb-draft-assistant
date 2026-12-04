@@ -106,9 +106,29 @@
   }
 
   /* ---------- "Draft complete" dialog: save / later / just testing ---------- */
-  function renderDoneDialog(container, show) {
+  // show: false | "ask" (real match?) | "save" (who won?)
+  function renderDoneDialog(container, show, team) {
     container.hidden = !show;
     if (!show) { container.innerHTML = ""; return; }
+    if (show === "save") {
+      container.innerHTML =
+        '<div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="doneTitle">' +
+          '<h2 id="doneTitle">WHO WON?</h2>' +
+          (team
+            ? '<p>👥 <b>' + ui.escapeHtml(team.name) + '</b> training match — private to your team.</p>' +
+              '<fieldset class="winner-field"><legend>Your team played as</legend>' +
+                '<label class="win-blue"><input type="radio" name="ourSide" value="blue"> Blue side</label>' +
+                '<label class="win-red"><input type="radio" name="ourSide" value="red"> Red side</label>' +
+              "</fieldset>"
+            : '<p class="muted small">Tap the winner. The result is saved and teaches META, combos and counters for everyone.</p>') +
+          '<div class="modal-actions">' +
+            '<button class="btn btn-primary btn-blue" data-winner="blue">🔵 Blue team won</button>' +
+            '<button class="btn btn-primary btn-red" data-winner="red">🔴 Red team won</button>' +
+            '<button class="btn" data-done="later">Not now</button>' +
+          "</div>" +
+        "</div>";
+      return;
+    }
     container.innerHTML =
       '<div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="doneTitle">' +
         '<h2 id="doneTitle">DRAFT COMPLETE</h2>' +
@@ -128,6 +148,7 @@
     let html;
     if (info.draftDone && info.practice) {
       html = '<span class="ab-text">🧪 Practice draft — not saved, not used for learning.</span>' +
+        '<button class="btn" id="openSaveBtn" title="Played it after all? Save who won">📝 Save anyway</button>' +
         '<button class="btn" id="newDraftBtn">New draft</button>';
     } else if (info.draftDone) {
       html = '<span class="ab-text">✅ Draft complete. Played the match? Save who won so the suggestions learn.</span>' +

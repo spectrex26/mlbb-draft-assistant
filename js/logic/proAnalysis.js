@@ -5,7 +5,7 @@
    games played in the latest LATEST_PATCHES patches (older META ignored):
      - professional games  (js/data/proMatches.js: latest MPL season of every
        region + the 2 latest international events)
-     - your own logged matches (Log Match Result tab), each counts as
+     - your own logged matches (saved with the "Who won?" pop-up after a draft), each counts as
        USER_GAME_WEIGHT pro games because it is your real rank data
 
    What it learns:

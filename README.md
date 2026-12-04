@@ -70,7 +70,7 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 | Combo | −5 to +10 | recorded winning pair/trio with heroes your team already picked |
 | Steal pick | 0 to +6 | hero completes a recorded winning combo for the enemy — take it first |
 | Ban priority | 0 to +10 | ban suggestions only: how often the hero is banned in recorded games |
-| My tier list | −2 to +6 | your own S/A/B/C/D tiers (META Tier List tab) |
+| My tier list | −2 to +6 | your own S/A/B/C/D tiers (My Heroes tab) |
 | Comfort hero | +3 / +6 / +10 | heroes you play well (★ / ★★ / ★★★), your team's picks only; same amount taken off in your ban suggestions |
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
@@ -98,7 +98,7 @@ Cambodia, MENA, MTC Türkiye, M7 and MSC 2026) and 18 patches, all from
   (one logged match counts like 2 pro games). The pattern engine is `js/logic/proAnalysis.js`.
 - It finds **winning combos** (pairs and trios on the same team) and **answers** (what enemies pick
   against a hero, and who wins). These become the combo, steal-pick and recorded-matchup scores.
-- **META Tier List tab**: S–F tiers per role or lane, the top winning combos, and **My Tier List**
+- **META Tier List tab**: S–F tiers per role or lane and the top winning combos. **My Heroes tab**: **My Tier List**
   (your own tiers, which add a bonus to suggestions).
 - Recent games count more (half weight every 90 days). Games played before a hero's buff/nerf count less.
 - Patch changes **learn from data**: right after a buff/nerf the hero gets a small guess (buff +4, nerf −4, revamp 0) that fades with every game played after the patch and is gone after 15 games. After that only real post-patch data (pick, ban, win) counts, so a buff nobody picks does not raise the hero.
@@ -122,12 +122,16 @@ powershell -ExecutionPolicy Bypass -File tools\fetch-patches.ps1
 
 ## Learning from matches
 
-After a draft is complete, open **Log Match Result**, choose the winner and (optionally) duration,
-kills, MVP, patch and notes. The app learns hero win rates, which allies win together and which
+After a draft is complete, a pop-up asks if it is a real match. Tap **Yes — save the result now**
+(or later with **📝 Save result** at the bottom), then tap **Blue team won** or **Red team won**. That's all:
+there is no match list to manage, the system keeps the data. The app learns hero win rates, which allies win together and which
 heroes beat which. Win rates are smoothed (5 imaginary games at 50%) so a few games can't fool it.
 
-Data is saved in your browser only. Use **Export / Import** in *Learning Data* to combine data with
-friends. A shared online database for all users is a planned next stage.
+Saved results are uploaded to the shared online database (below), so everyone learns from them. Users
+can't delete shared data; only the developer can, in the Supabase dashboard.
+
+**⭐ My Heroes** tab: each player sets their comfort heroes (★ stars) and their own tier list. These are
+saved on their device and only change their own suggestions.
 
 ## Online data (Supabase, free plan)
 

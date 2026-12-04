@@ -10,7 +10,7 @@
      the first time they are shown.
    Change CACHE_NAME only if you need to throw away every saved copy.
    ===================================================================== */
-const CACHE_NAME = "mlbb-draft-v2";
+const CACHE_NAME = "mlbb-draft-v3";
 
 // Saved at install time so the app can open offline straight away
 const CORE_FILES = [

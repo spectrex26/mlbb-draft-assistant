@@ -29,7 +29,7 @@
     started: false,       // false = start screens, true = drafting
     setupStep: 1,         // start screens: 1 = Solo or Team, 2 = game mode (+ tier / rules)
     use: "solo",          // "solo" (public data) or "team" (team training data)
-    showDone: false       // "Draft complete" dialog is open
+    showDone: false       // pop-up after the draft: false | "ask" (real match?) | "save" (who won?)
   };
 
   // Restore the last draft after a page refresh
@@ -101,17 +101,15 @@
     render();
   }
 
-  // Open the "Log Match Result" form and bring it into view
+  // Open the "Who won?" pop-up
   function openSaveForm() {
-    state.showDone = false;
-    state.tab = "log";
+    state.draft.practice = false;
+    state.showDone = "save";
+    save();
     render();
-    document.querySelector(".tabs-card").scrollIntoView({ behavior: "smooth", block: "start" });
-    const first = document.querySelector('#matchForm input[name="winner"]');
-    if (first) first.focus({ preventScroll: true });
   }
 
-  // Draft complete dialog: "save" / "later" / "practice" (just testing, never saved)
+  // Draft complete pop-up: "save" / "later" / "practice" (just testing, never saved)
   function answerDoneDialog(choice) {
     state.showDone = false;
     if (choice === "save") { openSaveForm(); return; }
@@ -134,7 +132,7 @@
       (result.action.lane ? " → " + result.action.lane : ""));
     state.selectedHeroId = null;
     // Last ban/pick done: ask clearly whether to save the result (new users may miss the tab)
-    if (E.isComplete(state.draft)) { state.tab = "log"; state.showDone = true; }
+    if (E.isComplete(state.draft)) state.showDone = "ask";
     save();
     render();
   }
@@ -226,7 +224,7 @@
       stepTeam: step ? step.team : null,
       stepType: step ? step.type : null
     });
-    MLBB.insights.renderDoneDialog($("doneDialog"), state.showDone && !step && !draft.practice);
+    MLBB.insights.renderDoneDialog($("doneDialog"), !step && !draft.practice ? state.showDone : false, MLBB.team.current());
 
     MLBB.insights.renderAnalysis($("analysisCard"), draft, state.learned);
     renderTab();
@@ -240,9 +238,8 @@
     });
     const body = $("tabBody");
     if (state.tab === "history") MLBB.draftBoard.renderHistory(body, state.draft);
-    else if (state.tab === "log") MLBB.matchPanel.renderLogTab(body, state.draft, visibleMatches(), MLBB.team.current());
-    else if (state.tab === "data") MLBB.matchPanel.renderDataTab(body, visibleMatches(), state.learned);
-    else if (state.tab === "meta") MLBB.metaPanel.renderMetaTab(body, state.metaGroup, state.tierFilter);
+    else if (state.tab === "mine") MLBB.metaPanel.renderMyHeroesTab(body, state.tierFilter);
+    else if (state.tab === "meta") MLBB.metaPanel.renderMetaTab(body, state.metaGroup);
     else if (state.tab === "team") MLBB.teamPanel.renderTeamTab(body);
     else MLBB.matchPanel.renderHelpTab(body);
   }
@@ -374,10 +371,15 @@
     // "Draft complete" dialog buttons (Esc = save later)
     $("doneDialog").addEventListener("click", function (e) {
       const btn = e.target.closest("[data-done]");
-      if (btn) answerDoneDialog(btn.dataset.done);
+      if (btn) { answerDoneDialog(btn.dataset.done); return; }
+      const win = e.target.closest("[data-winner]");
+      if (win) {
+        const side = document.querySelector('#doneDialog input[name="ourSide"]:checked');
+        saveMatch(win.dataset.winner, side ? side.value : null);
+      }
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && state.showDone) answerDoneDialog("later");
+      if (e.key === "Escape" && state.showDone) answerDoneDialog("later");   // close without saving
     });
     $("recommendCard").addEventListener("change", function (e) {
       if (e.target.id === "adviseSelect") { state.advise = e.target.value; save(); render(); }
@@ -419,12 +421,7 @@
       renderTab();
     });
 
-    // Tab body: match form, delete, export / import / clear
-    $("tabBody").addEventListener("submit", function (e) {
-      if (e.target.id !== "matchForm") return;
-      e.preventDefault();
-      saveMatchFromForm(e.target);
-    });
+    // Tab body: META, My Heroes and Team buttons
     $("tabBody").addEventListener("click", function (e) {
       // META tier list: group switch and hero click
       const groupBtn = e.target.closest("[data-group]");
@@ -446,12 +443,6 @@
         render();
         $("selectedCard").scrollIntoView({ behavior: "smooth", block: "start" });
         return;
-      }
-      const del = e.target.closest("[data-delete]");
-      if (del) {
-        if (!confirm("Delete this match? This cannot be undone.")) return;
-        HIST.deleteMatch(del.dataset.delete);
-        refreshLearned(); render(); toast("Match deleted.");
       }
       // ---- Team Mode buttons ----
       if (e.target.id === "createTeamBtn") { createTeam($("teamNameInput").value, true); return; }
@@ -475,12 +466,6 @@
         return;
       }
       if (e.target.id === "leaveTeamBtn") { removeTeam(true); return; }
-      if (e.target.id === "unmarkPracticeBtn") { state.draft.practice = false; save(); renderTab(); render(); return; }
-      if (e.target.id === "exportBtn") exportData();
-      if (e.target.id === "clearDataBtn") {
-        if (!confirm("Delete ALL logged matches? Export a backup first if you want to keep them. This cannot be undone.")) return;
-        HIST.clearAll(); refreshLearned(); render(); toast("All match data deleted.");
-      }
     });
     $("tabBody").addEventListener("change", function (e) {
       // My Tier List: one hero's tier, or the role filter
@@ -503,46 +488,30 @@
           teamChanged("Team “" + r.team.name + "”: " + r.added + " matches imported" + (r.skipped ? " (" + r.skipped + " already here)" : "") + ".");
         };
         reader.readAsText(e.target.files[0]);
-        return;
       }
-      if (e.target.id !== "importInput" || !e.target.files[0]) return;
-      const reader = new FileReader();
-      reader.onload = function () {
-        const r = HIST.importJSON(reader.result);
-        if (!r.ok) { toast(r.error, true); return; }
-        refreshLearned(); render();
-        toast("Imported " + r.added + " matches" + (r.skipped ? " (" + r.skipped + " skipped)" : "") + ".");
-      };
-      reader.readAsText(e.target.files[0]);
     });
   }
 
-  function numberOrNull(v) { return v === "" || v == null ? null : Number(v); }
-
-  function saveMatchFromForm(form) {
-    const f = new FormData(form);
-    const blue = E.getTeam(state.draft, "blue"), red = E.getTeam(state.draft, "red");
+  // Save the finished draft with its winner (from the "Who won?" pop-up).
+  // ourSide = the side the team played (Team Mode only).
+  function saveMatch(winner, ourSide) {
+    const team = MLBB.team.current();
+    if (team && !ourSide) { toast("Choose which side your team played first.", true); return; }
     const match = {
       date: new Date().toISOString().slice(0, 10),
       mode: state.mode,
       tier: state.mode === "rank" ? state.options.tier : null,
-      blue: blue, red: red,
-      winner: f.get("winner"),
-      durationMin: numberOrNull(f.get("durationMin")),
-      blueKills: numberOrNull(f.get("blueKills")),
-      redKills: numberOrNull(f.get("redKills")),
-      mvpHeroId: numberOrNull(f.get("mvpHeroId")),
-      patch: String(f.get("patch") || "").trim(),
-      notes: String(f.get("notes") || "").trim()
+      blue: E.getTeam(state.draft, "blue"), red: E.getTeam(state.draft, "red"),
+      winner: winner,
+      durationMin: null, blueKills: null, redKills: null, mvpHeroId: null, patch: "", notes: ""
     };
     // Team Mode: tag the match with the team code and which side the team played
-    const team = MLBB.team.current();
-    if (team) { match.team = team.code; match.ourSide = f.get("ourSide"); }
+    if (team) { match.team = team.code; match.ourSide = ourSide; }
     const r = HIST.addMatch(match);
     if (!r.ok) { toast(r.error, true); return; }
     refreshLearned();
     newDraft();
-    state.tab = team ? "team" : "data";
+    state.tab = team ? "team" : "history";
     render();
     toast("Match saved. Uploading…");
     // Upload straight away (if offline it waits and is uploaded next time the app opens)
@@ -630,13 +599,6 @@
     }, function () {
       toast("Can't reach the online database right now. Check your internet and try again.", true);
     });
-  }
-
-  // Learning Data export: only the matches of the current mode, so team
-  // (private) matches never end up in a public/personal export file
-  function exportData() {
-    downloadFile("mlbb-matches-" + new Date().toISOString().slice(0, 10) + ".json",
-      JSON.stringify({ app: "mlbb-draft-assistant", version: 1, matches: visibleMatches() }, null, 2));
   }
 
   function downloadFile(name, text) {

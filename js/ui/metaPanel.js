@@ -3,7 +3,7 @@
    Draws the "META Tier List" tab:
      1. Tier list S-F per role or lane, from ALL recorded games combined
      2. Winning combos (pairs and trios) found in recorded games
-     3. My Tier List editor (player's own tiers, gives a score bonus)
+   and the "My Heroes" tab: comfort heroes + My Tier List (score bonuses)
    ===================================================================== */
 
 (function () {
@@ -62,7 +62,7 @@
     }).join("") + "</div>";
   }
 
-  function renderMetaTab(container, groupBy, tierFilter) {
+  function renderMetaTab(container, groupBy) {
     const PA = MLBB.proAnalysis;
     if (!PA || !PA.hasData()) {
       container.innerHTML = '<p class="muted">No recorded games loaded. Run tools\\fetch-pro-matches.ps1 and tools\\build-pro-data.ps1.</p>';
@@ -88,10 +88,6 @@
         return "<td>" + list[g][i].heroes.map(heroChip).join("") + "</td>";
       }).join("") + "</tr>";
     }).join("");
-
-    const roleOptions = ['<option value="">All roles</option>'].concat(MLBB.ROLES.map(function (r) {
-      return '<option value="' + r + '"' + (tierFilter === r ? " selected" : "") + ">" + r + "</option>";
-    })).join("");
 
     container.innerHTML =
       // ---- 1. Tier list ----
@@ -123,27 +119,38 @@
         "when the enemy has part of it, the rest gets a <b>steal-pick bonus</b> and appears in ban suggestions.</p>" +
       '<div class="combo-cols"><div><b class="small">Trios</b><ul class="combo-list">' + PA.topCombos("trio", 10).map(comboRow).join("") + "</ul></div>" +
       '<div><b class="small">Pairs</b><ul class="combo-list">' + PA.topCombos("pair", 10).map(comboRow).join("") + "</ul></div></div>" +
+      '<p class="small muted">Set your own tier list and comfort heroes in the <b>My Heroes</b> tab.</p>';
+  }
 
-      // ---- 3. My tier list ----
-      "<h4>MY TIER LIST</h4>" +
-      '<p class="small muted">Your own tiers, e.g. from a tier-list video you trust. They add a bonus to suggestions: ' +
-        "S +" + MLBB.rules.BONUS.myTier.S + ", A +" + MLBB.rules.BONUS.myTier.A + ", B +" + MLBB.rules.BONUS.myTier.B +
-        ", C 0, D " + MLBB.rules.BONUS.myTier.D + ". Saved in this browser. You have set <b>" + MLBB.myTiers.count() + "</b> heroes.</p>" +
-      '<div class="meta-controls">' +
-        '<select id="tierFilterSelect">' + roleOptions + "</select>" +
-        '<button class="btn btn-small" id="copyTiersBtn">Start from the tiers above</button>' +
-        '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear my tiers</button>' +
-      "</div>" +
-      tierEditor(tierFilter) +
+  /* ---------- MY HEROES tab: comfort heroes + my tier list ---------- */
+  function renderMyHeroesTab(container, tierFilter) {
+    const roleOptions = ['<option value="">All roles</option>'].concat(MLBB.ROLES.map(function (r) {
+      return '<option value="' + r + '"' + (tierFilter === r ? " selected" : "") + ">" + r + "</option>";
+    })).join("");
 
-      // ---- 4. My comfort heroes ----
+    container.innerHTML =
+      '<div class="meta-controls"><label class="small muted">Show role ' +
+        '<select id="tierFilterSelect">' + roleOptions + "</select></label></div>" +
+
+      // ---- 1. My comfort heroes ----
       "<h4>MY COMFORT HEROES</h4>" +
       '<p class="small muted">Heroes you play well. A hero you master often beats a META hero you rarely play. ' +
         "Your picks get: ★ +" + MLBB.rules.BONUS.comfort[1] + ", ★★ +" + MLBB.rules.BONUS.comfort[2] + ", ★★★ +" + MLBB.rules.BONUS.comfort[3] +
         ". In your ban suggestions they go <b>down</b> by the same amount (don't ban your own hero). " +
         "“Your team” is the team chosen in <b>For:</b> above the suggestions. You have <b>" + MLBB.myComfort.count() + "</b> comfort heroes.</p>" +
-      comfortEditor(tierFilter);
+      comfortEditor(tierFilter) +
+
+      // ---- 2. My tier list ----
+      "<h4>MY TIER LIST</h4>" +
+      '<p class="small muted">Your own tiers, e.g. from a tier-list video you trust. They add a bonus to suggestions: ' +
+        "S +" + MLBB.rules.BONUS.myTier.S + ", A +" + MLBB.rules.BONUS.myTier.A + ", B +" + MLBB.rules.BONUS.myTier.B +
+        ", C 0, D " + MLBB.rules.BONUS.myTier.D + ". Saved in this browser. You have set <b>" + MLBB.myTiers.count() + "</b> heroes.</p>" +
+      '<div class="meta-controls">' +
+        '<button class="btn btn-small" id="copyTiersBtn">Start from the META tier list</button>' +
+        '<button class="btn btn-small btn-danger" id="clearTiersBtn">Clear my tiers</button>' +
+      "</div>" +
+      tierEditor(tierFilter);
   }
 
-  MLBB.metaPanel = { renderMetaTab: renderMetaTab };
+  MLBB.metaPanel = { renderMetaTab: renderMetaTab, renderMyHeroesTab: renderMyHeroesTab };
 })();

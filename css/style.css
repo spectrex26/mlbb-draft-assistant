@@ -776,6 +776,7 @@ body {
   background: linear-gradient(180deg, #fff3c4, #f0c96a 45%, #b9862a); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .modal-box p { line-height: 1.6; margin: 0 0 16px; }
+.modal-box .winner-field { margin: 0 0 14px; }
 .modal-actions { display: flex; flex-direction: column; gap: 8px; }
 .modal-actions .btn { justify-content: center; padding: 12px; font-size: 15px; }
 .real-check span { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
