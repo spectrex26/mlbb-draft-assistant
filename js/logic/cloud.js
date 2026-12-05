@@ -164,8 +164,17 @@ window.MLBB = window.MLBB || {};
   // "deleted" | "has_matches" (kept online) | "not_found"
   function deleteTeam(code) { return rpc("delete_team", { code: code }); }
 
+  // Developer data page (dev.html): date + mode of EVERY public match in the
+  // database, old ones included (read only, nothing else is downloaded)
+  function publicSummary() {
+    const url = CONFIG.url + "/rest/v1/public_matches?select=played_on,mode&order=played_on.desc&limit=100000";
+    return fetch(url, { headers: headers() })
+      .then(function (res) { if (!res.ok) throw new Error("Cloud error " + res.status); return res.json(); });
+  }
+
   MLBB.cloud = {
     CONFIG: CONFIG, status: status, sync: sync, pushMatch: pushMatch, cachedMatches: cachedMatches,
-    createTeam: createTeam, teamInfo: teamInfo, deleteTeam: deleteTeam, deviceId: deviceId, pullPublic: pullPublic, pullTeam: pullTeam
+    createTeam: createTeam, teamInfo: teamInfo, deleteTeam: deleteTeam, deviceId: deviceId, pullPublic: pullPublic, pullTeam: pullTeam,
+    publicSummary: publicSummary
   };
 })();

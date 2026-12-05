@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>MLBB Draft – Data check</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { padding: 16px; }
+    .dev { max-width: 1000px; margin: 0 auto; }
+    .dev h1 { font-size: 22px; margin: 0 0 4px; }
+    .dev h2 { font-size: 16px; margin: 0 0 8px; letter-spacing: .04em; }
+    .dev .card { padding: 14px 16px; margin-bottom: 14px; }
+    .dev table { width: 100%; }
+    .dev td.num, .dev th.num { text-align: right; }
+    .ok { color: #7bd88f; font-weight: 700; }
+    .old { color: #9aa3b5; }
+    .hot { color: #f7d046; }
+  </style>
+</head>
+<body>
+<!-- =====================================================================
+     DATA CHECK  (dev.html) - for the developer
+     Open: https://spectrex26.github.io/mlbb-draft-assistant/dev.html
+     Not linked from the app, hidden from search engines. READ ONLY:
+     nothing on this page can change or delete any data.
+     Shows which patches, pro games and public matches the META uses.
+     ===================================================================== -->
+  <div class="dev">
+    <h1>DATA CHECK</h1>
+    <p class="small muted">Developer page · read only — nothing here can change or delete data · <a href="./">back to the app</a></p>
+    <div id="out"><p class="muted">Loading…</p></div>
+  </div>
+
+  <script src="js/data/heroes.js"></script>
+  <script src="js/data/draftModes.js"></script>
+  <script src="js/data/rules.js"></script>
+  <script src="js/data/proMatches.js"></script>
+  <script src="js/data/patches.js"></script>
+  <script src="js/logic/draftEngine.js"></script>
+  <script src="js/logic/teamAnalysis.js"></script>
+  <script src="js/logic/matchHistory.js"></script>
+  <script src="js/logic/proAnalysis.js"></script>
+  <script src="js/logic/team.js"></script>
+  <script src="js/logic/cloud.js"></script>
+  <script>
+  (function () {
+    // This page always shows the PUBLIC data set (never a team's private data)
+    MLBB.team.current = function () { return null; };
+
+    const PA = MLBB.proAnalysis, out = document.getElementById("out");
+    const esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    const win = PA.patchWindow();
+    const fromDate = win ? win.fromDate : "0000-00-00";
+    const patches = (MLBB.patches || []).slice().sort(function (a, b) { return a.release < b.release ? -1 : 1; });
+
+    // Which patch was live on a date
+    function patchOn(date) {
+      let p = null;
+      patches.forEach(function (x) { if (x.release <= date) p = x; });
+      return p ? p.name : "before " + (patches[0] ? patches[0].name : "?");
+    }
+    function card(title, html) { return '<section class="card"><h2>' + title + "</h2>" + html + "</section>"; }
+    function table(head, rows) {
+      return '<table class="data-table"><thead><tr>' + head.map(function (h) { return "<th" + (/^#|games|used|matches/i.test(h) ? ' class="num"' : "") + ">" + h + "</th>"; }).join("") +
+        "</tr></thead><tbody>" + rows.join("") + "</tbody></table>";
+    }
+    function td(v, num) { return "<td" + (num ? ' class="num"' : "") + ">" + v + "</td>"; }
+
+    function render(cloudRows, cloudError) {
+      PA.reset();
+      const s = PA.compute();
+      let html = "";
+
+      // ---- 1. What the META uses now ----
+      html += card("WHAT THE META USES RIGHT NOW",
+        '<div class="stat-cards">' +
+          "<div><b>" + (win ? win.fromPatch + " → " + win.toPatch : "?") + "</b><span>latest " + (win ? win.count : "?") + " patches (from " + esc(fromDate) + ")</span></div>" +
+          "<div><b>" + s.proGames + "</b><span>pro games used</span></div>" +
+          "<div><b>" + s.userGames + "</b><span>public matches used</span></div>" +
+          "<div><b>" + s.games + "</b><span>games in total</span></div>" +
+        "</div>" +
+        '<p class="small muted">Only games played on or after the first of the latest 5 patches are used (hotfixes like 2.2.16a are not counted as a patch). ' +
+        "Older games stay in the files/database for a while but are ignored.</p>");
+
+      // ---- 2. Patches ----
+      const counted = patches.filter(function (p) { return !/[a-z]$/i.test(p.name); });
+      const used = counted.slice(-PA.SETTINGS.LATEST_PATCHES).map(function (p) { return p.name; });
+      html += card("PATCHES (" + patches.length + " known, newest first)",
+        table(["Patch", "Released", "Hero changes", "Status"], patches.slice().reverse().map(function (p) {
+          const hotfix = /[a-z]$/i.test(p.name);
+          const status = used.indexOf(p.name) !== -1 ? '<span class="ok">✔ used</span>'
+            : hotfix && p.release >= fromDate ? '<span class="ok">✔ used</span> <span class="hot">(hotfix, part of the patch before)</span>'
+            : '<span class="old">too old — not used</span>';
+          return "<tr>" + td(esc(p.name)) + td(esc(p.release)) + td(Object.keys(p.changes || {}).length, true) + td(status) + "</tr>";
+        })));
+
+      // ---- 3. Pro games by region ----
+      const regions = (MLBB.proData && MLBB.proData.regions) || {};
+      const byRegion = {};
+      ((MLBB.proData && MLBB.proData.games) || []).forEach(function (g) {
+        const r = byRegion[g[1]] = byRegion[g[1]] || { n: 0, used: 0, first: g[0], last: g[0] };
+        r.n++; if (g[0] >= fromDate) r.used++;
+        if (g[0] < r.first) r.first = g[0];
+        if (g[0] > r.last) r.last = g[0];
+      });
+      const total = MLBB.proData ? MLBB.proData.games.length : 0;
+      html += card("PRO GAMES (Liquipedia) — " + total + " in the file, newest " + esc(MLBB.proData && MLBB.proData.collected),
+        table(["Region", "Event", "Games", "Used", "First game", "Last game"], Object.keys(byRegion).sort().map(function (k) {
+          const r = byRegion[k];
+          return "<tr>" + td(esc(k)) + td(esc(regions[k] || "")) + td(r.n, true) + td(r.used, true) + td(esc(r.first)) + td(esc(r.last)) + "</tr>";
+        })) +
+        '<p class="small muted">The daily update keeps only the <b>latest MPL season of every region</b> and the <b>2 latest international events</b>. ' +
+        "When a new season or event starts, the file is rebuilt and the older one drops out by itself.</p>");
+
+      // ---- 4. Public matches in the database ----
+      if (cloudError) {
+        html += card("PUBLIC MATCHES (online database)", '<p class="muted">Could not reach the database: ' + esc(cloudError) + "</p>");
+      } else {
+        const usedN = cloudRows.filter(function (r) { return r.played_on >= fromDate; }).length;
+        const byPatch = {}, byMode = {};
+        cloudRows.forEach(function (r) {
+          const p = patchOn(r.played_on);
+          byPatch[p] = (byPatch[p] || 0) + 1;
+          byMode[r.mode || "?"] = (byMode[r.mode || "?"] || 0) + 1;
+        });
+        html += card("PUBLIC MATCHES (online database, all users)",
+          '<div class="stat-cards">' +
+            "<div><b>" + cloudRows.length + "</b><span>matches stored</span></div>" +
+            '<div><b class="ok">' + usedN + "</b><span>inside the 5 patches (used)</span></div>" +
+            "<div><b>" + (cloudRows.length - usedN) + "</b><span>older (not used)</span></div>" +
+          "</div>" +
+          (cloudRows.length
+            ? table(["Patch", "Matches", "Used?"], Object.keys(byPatch).sort().reverse().map(function (p) {
+                const isUsed = patches.some(function (x) { return x.name === p && x.release >= fromDate; });
+                return "<tr>" + td(esc(p)) + td(byPatch[p], true) + td(isUsed ? '<span class="ok">✔ used</span>' : '<span class="old">not used</span>') + "</tr>";
+              })) +
+              '<p class="small">By mode: ' + Object.keys(byMode).map(function (m) { return esc(m) + " " + byMode[m]; }).join(" · ") +
+              " · newest " + esc(cloudRows[0].played_on) + " · oldest " + esc(cloudRows[cloudRows.length - 1].played_on) + "</p>"
+            : '<p class="muted">No public matches saved yet.</p>') +
+          '<p class="small muted">Matches older than ~270 days are deleted from the database automatically. ' +
+          "Team training matches are private and not shown here.</p>");
+      }
+
+      // ---- 5. This device ----
+      const local = MLBB.matchHistory.loadMatches();
+      html += card("THIS DEVICE",
+        "<p>" + local.filter(function (m) { return !m.team; }).length + " public matches saved on this device · " +
+        local.filter(function (m) { return !m.synced; }).length + " waiting to upload</p>");
+
+      out.innerHTML = html;
+    }
+
+    // Refresh the public matches the META uses, then read the whole table's dates
+    Promise.all([
+      MLBB.cloud.pullPublic().catch(function () { return 0; }),
+      MLBB.cloud.publicSummary().then(function (rows) { return { rows: rows }; }, function (e) { return { error: e.message }; })
+    ]).then(function (r) { render(r[1].rows || [], r[1].error); });
+  })();
+  </script>
+</body>
+</html>

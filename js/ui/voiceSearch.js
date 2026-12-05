@@ -1,0 +1,152 @@
+/* =====================================================================
+   VOICE SEARCH  (js/ui/voiceSearch.js)
+   ---------------------------------------------------------------------
+   Tap the 🎤 button and say a hero name ("Fredrinn", "Yu Zhong"...).
+   The app finds the hero and selects it; the player still presses
+   BAN / PICK themselves.
+
+   Uses the browser's own speech recognition (Chrome / Edge / Android,
+   Safari on iPhone). Free, nothing to install. Browsers without it
+   (e.g. Firefox) simply don't show the button.
+
+   match(text) turns what was heard into a hero id. Speech engines often
+   spell names differently ("fredrin", "you zhong", "ex borg"), so it
+   compares sounds-alike spellings instead of exact text.
+   ===================================================================== */
+
+(function () {
+  function engine() { return window.SpeechRecognition || window.webkitSpeechRecognition; }
+
+  // How speech engines often write hero names -> real name
+  const HEARD_AS = {
+    "fredrin": "Fredrinn", "fred": "Fredrinn", "fredrick": "Fredrinn",
+    "youzhong": "Yu Zhong", "yuzong": "Yu Zhong", "yousung": "Yu Zhong",
+    "exborg": "X.Borg", "xborg": "X.Borg",
+    "change": "Chang'e", "changey": "Chang'e", "changer": "Chang'e",
+    "yisunshin": "Yi Sun-shin", "yss": "Yi Sun-shin", "lapu": "Lapu-Lapu", "lapulapu": "Lapu-Lapu",
+    "lesly": "Lesley", "leslie": "Lesley", "fusion": "Gusion", "gushion": "Gusion", "goosion": "Gusion",
+    "hey abuser": "Hayabusa", "hayabuza": "Hayabusa", "lolly": "Lolita", "lolipop": "Lolita",
+    "kagoura": "Kagura", "valley": "Valir", "valor": "Valir",
+    "atlas": "Atlas", "hilda": "Hilda", "joy": "Joy", "ling": "Ling", "lin": "Ling",
+    "chow": "Chou", "chew": "Chou", "nana": "Nana", "mia": "Miya", "maya": "Miya",
+    "zilong": "Zilong", "silong": "Zilong", "harith": "Harith", "harris": "Harith",
+    "beatrice": "Beatrix", "nathalia": "Natalia", "kimmie": "Kimmy", "kimi": "Kimmy",
+    "masha": "Masha", "marsha": "Masha", "grok": "Grock",
+    "terisla": "Terizla", "terizla": "Terizla", "paquito": "Paquito", "pakito": "Paquito",
+    "hylos": "Hylos", "hilos": "Hylos", "high loss": "Hylos", "khufra": "Khufra", "kufra": "Khufra",
+    "minotaur": "Minotaur", "estes": "Estes", "estis": "Estes", "angela": "Angela", "angel": "Angela"
+  };
+
+  // Words people add around the name ("ban Fredrinn please")
+  const IGNORE = ["ban", "banned", "bans", "pick", "picked", "picks", "please", "hero", "the", "a", "i", "want", "take", "lock", "in", "and", "now", "for", "to"];
+
+  function key(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+
+  // Edit distance (letters to add / remove / change)
+  function distance(a, b) {
+    const row = [];
+    for (let j = 0; j <= b.length; j++) row[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      let prev = row[0];
+      row[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const tmp = row[j];
+        row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = tmp;
+      }
+    }
+    return row[b.length];
+  }
+
+  // 0..1, how alike two spellings are
+  function similarity(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    let s = 1 - distance(a, b) / Math.max(a.length, b.length);
+    if (a[0] === b[0]) s += 0.08;                         // same first sound
+    if (b.indexOf(a) === 0 && a.length >= 4) s += 0.15;   // said the start of the name
+    return Math.min(s, 0.99);
+  }
+
+  let byKey = null;
+  function heroKeys() {
+    if (byKey) return byKey;
+    byKey = {};
+    MLBB.heroes.forEach(function (h) { byKey[key(h.name)] = h.id; });
+    Object.keys(HEARD_AS).forEach(function (k) {
+      const h = MLBB.heroes.find(function (x) { return x.name === HEARD_AS[k]; });
+      if (h) byKey[key(k)] = h.id;
+    });
+    return byKey;
+  }
+
+  /* What was heard -> { heroId, score } or null.
+     Tries the whole phrase, every word, and every 2-3 words together
+     (so "ban Yu Zhong please" still finds Yu Zhong).                  */
+  function match(text) {
+    const keys = heroKeys();
+    const words = String(text || "").toLowerCase().split(/[^a-z0-9']+/)
+      .filter(function (w) { return w && IGNORE.indexOf(w) === -1; });
+    const pieces = [key(words.join(""))];
+    for (let i = 0; i < words.length; i++) {
+      for (let n = 1; n <= 3 && i + n <= words.length; n++) pieces.push(key(words.slice(i, i + n).join("")));
+    }
+    let best = null;
+    pieces.forEach(function (p) {
+      if (p.length < 2) return;
+      Object.keys(keys).forEach(function (k) {
+        const s = similarity(p, k);
+        if (!best || s > best.score) best = { heroId: keys[k], score: s };
+      });
+    });
+    return best && best.score >= 0.7 ? best : null;
+  }
+
+  /* Put a 🎤 button after the search box.
+     onHero(heroId, heard) is called when a hero is recognised;
+     onFail(heard) when nothing matched (heard = "" when no speech).   */
+  function attach(input, onHero, onFail) {
+    if (!engine() || !input) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "voiceBtn";
+    btn.className = "voice-btn";
+    btn.title = "Say a hero name";
+    btn.setAttribute("aria-label", "Search a hero by voice");
+    btn.textContent = "🎤";
+    input.insertAdjacentElement("afterend", btn);
+
+    let rec = null;
+    function stop() { btn.classList.remove("listening"); rec = null; }
+
+    btn.addEventListener("click", function () {
+      if (rec) { rec.abort(); stop(); return; }
+      rec = new (engine())();
+      rec.lang = "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 5;
+      btn.classList.add("listening");
+      let handled = false;
+      rec.onresult = function (e) {
+        handled = true;
+        const alts = Array.prototype.map.call(e.results[0], function (a) { return a.transcript; });
+        let best = null;
+        alts.forEach(function (t) {
+          const m = match(t);
+          if (m && (!best || m.score > best.score)) best = { heroId: m.heroId, score: m.score, heard: t };
+        });
+        if (best) onHero(best.heroId, best.heard);
+        else onFail(alts[0] || "");
+      };
+      rec.onerror = function (e) {
+        handled = true;
+        onFail(e.error === "not-allowed" || e.error === "service-not-allowed" ? "__blocked" : "");
+      };
+      rec.onend = function () { if (!handled) onFail(""); stop(); };
+      try { rec.start(); } catch (err) { stop(); }
+    });
+  }
+
+  window.MLBB = window.MLBB || {};
+  MLBB.voiceSearch = { supported: !!engine(), match: match, attach: attach };
+})();

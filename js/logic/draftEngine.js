@@ -57,6 +57,20 @@ window.MLBB = window.MLBB || {};
     return usedHeroIds(draft).indexOf(heroId) === -1;
   }
 
+  /* Can this hero be chosen for the CURRENT step?
+     Rank mode, ban phase: in the real game both teams ban at the same time,
+     so the enemy may ban the same hero as you. Allowed, but one team can't
+     ban the same hero twice. Everything else: only unused heroes.        */
+  function canUse(draft, heroId) {
+    const step = currentStep(draft);
+    if (step && step.type === "ban" && draft.mode === "rank") {
+      return !draft.actions.some(function (a) {
+        return a.heroId === heroId && (a.type === "pick" || a.team === step.team);
+      });
+    }
+    return isHeroAvailable(draft, heroId);
+  }
+
   // Returns { bans: [heroId...], picks: [{heroId, lane}...] } for "blue" or "red"
   function getTeam(draft, team) {
     const result = { bans: [], picks: [] };
@@ -89,8 +103,9 @@ window.MLBB = window.MLBB || {};
     const hero = MLBB.heroById[heroId];
     if (!step) return { ok: false, error: "The draft is already complete." };
     if (!hero) return { ok: false, error: "Unknown hero." };
-    if (!isHeroAvailable(draft, heroId)) {
-      return { ok: false, error: hero.name + " is already banned or picked." };
+    if (!canUse(draft, heroId)) {
+      return { ok: false, error: hero.name + (step.type === "ban" && draft.mode === "rank"
+        ? " is already banned by this team." : " is already banned or picked.") };
     }
 
     const action = { team: step.team, type: step.type, heroId: heroId };
@@ -124,6 +139,7 @@ window.MLBB = window.MLBB || {};
     stepNumber: stepNumber,
     usedHeroIds: usedHeroIds,
     isHeroAvailable: isHeroAvailable,
+    canUse: canUse,
     getTeam: getTeam,
     openLanes: openLanes,
     chooseLane: chooseLane,

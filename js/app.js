@@ -207,7 +207,7 @@
       result: selectedResult,
       kind: target.kind,
       team: target.team,
-      available: selected ? E.isHeroAvailable(draft, selected.id) : false,
+      available: selected ? E.canUse(draft, selected.id) : false,
       draftDone: !step,
       stepTeam: step ? step.team : null,
       stepType: step ? step.type : null,
@@ -220,7 +220,7 @@
     MLBB.insights.renderActionBar($("actionBar"), {
       hero: selected,
       result: selectedResult,
-      available: selected ? E.isHeroAvailable(draft, selected.id) : false,
+      available: selected ? E.canUse(draft, selected.id) : false,
       draftDone: !step,
       practice: !!draft.practice,
       stepTeam: step ? step.team : null,
@@ -327,6 +327,18 @@
 
     // Filters
     $("searchInput").addEventListener("input", function (e) { state.filters.search = e.target.value.trim(); render(); });
+    // 🎤 Voice search: say a hero name -> it is found and selected (player still presses BAN / PICK)
+    MLBB.voiceSearch.attach($("searchInput"), function (heroId, heard) {
+      const h = MLBB.heroById[heroId];
+      state.filters.search = h.name;
+      $("searchInput").value = h.name;
+      state.selectedHeroId = heroId;
+      render();
+      toast("🎤 " + h.name + (E.canUse(state.draft, heroId) ? "" : " (already used)"));
+    }, function (heard) {
+      if (heard === "__blocked") toast("Microphone is blocked. Allow it in the browser settings to use voice search.", true);
+      else toast(heard ? "🎤 Heard “" + heard + "” — no hero with that name. Try again." : "🎤 Didn't hear anything. Tap 🎤 and say a hero name.", true);
+    });
     [["laneFilter", "lane"], ["roleFilter", "role"]].forEach(function (pair) {
       $(pair[0]).addEventListener("change", function (e) { state.filters[pair[1]] = e.target.value; render(); });
     });

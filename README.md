@@ -199,6 +199,21 @@ To run the GitHub part right now: GitHub → *Actions* tab → *Auto-update data
 
 **https://spectrex26.github.io/mlbb-draft-assistant/** — hosted free on GitHub Pages.
 
+- **🎤 Voice search:** tap the microphone next to *Search hero…* and say a hero name. The hero is found and
+  selected; you still press BAN / PICK yourself (`js/ui/voiceSearch.js`, uses the browser's own speech recognition —
+  Chrome, Edge, Android, iPhone Safari; the button is hidden where it isn't supported).
+- **Rank bans:** in Rank mode both teams ban at the same time in the real game, so the enemy may ban the same
+  hero as you. The app allows that (a team still can't ban one hero twice). Picks stay unique.
+
+### Data check page (developer)
+
+**https://spectrex26.github.io/mlbb-draft-assistant/dev.html** — not linked from the app and hidden from
+search engines. Read only (nothing on it can change or delete data). It shows:
+- which **patches** are used (latest 5) and which are too old,
+- **pro games** per region/event (how many in the file, how many used, first/last game date),
+- **public matches** in the online database: total, how many are inside the 5 patches (used), per patch and per mode,
+- matches waiting to upload on this device. Team matches are private and are not shown.
+
 ### Publishing an update
 
 After changing files, run these three commands in PowerShell inside this folder.

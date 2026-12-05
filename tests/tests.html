@@ -29,6 +29,7 @@
   <script src="../js/logic/myComfort.js"></script>
   <script src="../js/logic/team.js"></script>
   <script src="../js/logic/recommender.js"></script>
+  <script src="../js/ui/voiceSearch.js"></script>
 
   <script>
     /* ---------- Stage 4 & 5 tests (analysis, scoring, learning) ---------- */
@@ -328,6 +329,29 @@
           else localStorage.setItem("mlbbDraft.myComfort.v1", backup);
         }
       });
+
+      section("Stage 10 – Voice search (matching what was heard)");
+      safe("voice", function () {
+        const V = MLBB.voiceSearch;
+        function heard(text, name) {
+          const m = V.match(text);
+          const got = m ? MLBB.heroById[m.heroId].name : "nothing";
+          check("Heard “" + text + "” → " + (name || "nothing"), name ? got === name : !m, "got " + got);
+        }
+        heard("Fredrinn", "Fredrinn");
+        heard("fredrin", "Fredrinn");
+        heard("ban Fredrinn please", "Fredrinn");
+        heard("you zhong", "Yu Zhong");
+        heard("ex borg", "X.Borg");
+        heard("chang e", "Chang'e");
+        heard("yi sun shin", "Yi Sun-shin");
+        heard("lapu lapu", "Lapu-Lapu");
+        heard("hayabusa", "Hayabusa");
+        heard("pick Gusion", "Gusion");
+        heard("Lancelot", "Lancelot");
+        heard("ban", null);
+        heard("hello there", null);
+      });
     };
   </script>
 
@@ -435,6 +459,24 @@
         E.getTeam(d, "blue").picks.length === 5 && E.getTeam(d, "red").bans.length === 5);
       const lanesBlue = E.getTeam(d, "blue").picks.map(function (p) { return p.lane; });
       check("A team never has two heroes in the same lane", new Set(lanesBlue).size === 5, lanesBlue.join(","));
+
+      // Rank: both teams may ban the same hero (simultaneous bans in the real game)
+      const rk = E.createDraft("rank", { tier: "mythic" });
+      const fred = MLBB.heroes.find(function (h) { return h.name === "Fredrinn"; }).id;
+      const firstTeam = E.currentStep(rk).team;
+      E.applyAction(rk, fred);
+      let k = 0;   // move on to the other team's first ban
+      while (E.currentStep(rk).team === firstTeam) E.applyAction(rk, MLBB.heroes[k++].id);
+      check("Rank: the other team can ban the same hero", E.applyAction(rk, fred).ok);
+      while (E.currentStep(rk).type === "ban" && E.currentStep(rk).team !== firstTeam) E.applyAction(rk, MLBB.heroes[k++].id);
+      check("Rank: one team can't ban the same hero twice", E.currentStep(rk).type !== "ban" || !E.applyAction(rk, fred).ok);
+      const tn = E.createDraft("tournament", {});
+      E.applyAction(tn, fred);
+      check("Tournament: a banned hero can't be banned again", !E.applyAction(tn, fred).ok);
+      const rk2 = E.createDraft("rank", { tier: "epic" });
+      E.applyAction(rk2, fred);
+      while (E.currentStep(rk2).type === "ban") E.applyAction(rk2, MLBB.heroes.find(function (h) { return E.canUse(rk2, h.id) && h.id !== fred; }).id);
+      check("Rank: a banned hero can't be picked", !E.applyAction(rk2, fred).ok);
       check("Actions after completion are rejected", !E.applyAction(d, free[0]).ok);
     });
 
