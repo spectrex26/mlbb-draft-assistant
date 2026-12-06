@@ -152,7 +152,7 @@ window.MLBB = window.MLBB || {};
     const result = {
       games: games.length, proGames: 0, userGames: 0, teamGames: 0, window: patchWindow(),
       team: MLBB.team ? MLBB.team.current() : null,
-      heroes: {}, pair: {}, trio: {}, vs: {},
+      heroes: {}, pair: {}, trio: {}, vs: {}, banPick: null, pickSlot: {},
       firstDate: null, lastDate: null, latestPatch: null, newPatches: []
     };
     cache = result;
@@ -225,6 +225,38 @@ window.MLBB = window.MLBB || {};
           }
           theirs.forEach(function (b) { add(result.vs, mine[i] + ">" + b, g.weight, won); });
         }
+      });
+    });
+
+    // ---- bans -> picks of the SAME team ----
+    // A team often bans the heroes that counter what it wants to pick
+    // (e.g. bans Khufra, then picks Fanny). Counted per team per game.
+    result.banPick = { sides: 0, picks: {}, bans: {}, both: {} };
+    const BP = result.banPick;
+    games.forEach(function (g) {
+      [[g.t1, g.b1], [g.t2, g.b2]].forEach(function (side) {
+        BP.sides += g.weight;
+        side[0].forEach(function (p) { BP.picks[p] = (BP.picks[p] || 0) + g.weight; });
+        side[1].forEach(function (b) {
+          BP.bans[b] = (BP.bans[b] || 0) + g.weight;
+          side[0].forEach(function (p) {
+            const s = BP.both[b + ">" + p] || (BP.both[b + ">" + p] = { n: 0, w: 0 });
+            s.n++; s.w += g.weight;
+          });
+        });
+      });
+    });
+
+    // ---- pick ORDER (only player-saved matches keep it; pro data is stored by lane) ----
+    // slot 1 = the team's first pick ... 5 = last pick
+    result.pickSlot = {};
+    games.forEach(function (g) {
+      if (g.source === "pro") return;
+      [g.t1, g.t2].forEach(function (team) {
+        team.forEach(function (id, i) {
+          const s = result.pickSlot[id] || (result.pickSlot[id] = { n: 0, sum: 0 });
+          s.n++; s.sum += i + 1;
+        });
       });
     });
 
@@ -370,6 +402,26 @@ window.MLBB = window.MLBB || {};
       .slice(0, limit);
   }
 
+  /* After a team bans banId, how much more often does that same team pick
+     pickId?  lift 1 = no link, 2 = twice as often. Smoothed (K imaginary
+     sides at the normal pick rate) so a few games can't fool it.
+     Returns { lift, n } or null when there is no data.                  */
+  function banLift(banId, pickId) {
+    const BP = compute().banPick;
+    if (!BP || !BP.sides || !BP.bans[banId] || !BP.picks[pickId]) return null;
+    const K = 8;
+    const p = BP.picks[pickId] / BP.sides;
+    const both = BP.both[banId + ">" + pickId] || { n: 0, w: 0 };
+    const rate = (both.w + K * p) / (BP.bans[banId] + K);
+    return { lift: rate / p, n: both.n };
+  }
+
+  // Average pick slot (1 = first pick ... 5 = last) from player-saved matches
+  function pickOrder(heroId) {
+    const s = compute().pickSlot[heroId];
+    return s ? { avg: s.sum / s.n, n: s.n } : null;
+  }
+
   function hasData() { return compute().games > 0; }
 
   MLBB.proAnalysis = {
@@ -388,6 +440,8 @@ window.MLBB = window.MLBB || {};
     partners: partners,
     answers: answers,
     strongAgainst: strongAgainst,
-    counteredBy: counteredBy
+    counteredBy: counteredBy,
+    banLift: banLift,
+    pickOrder: pickOrder
   };
 })();

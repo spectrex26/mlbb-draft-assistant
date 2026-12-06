@@ -366,7 +366,7 @@
       render();
     });
     $("recommendCard").addEventListener("dblclick", function (e) {
-      const item = e.target.closest(".sug-card[data-hero]");
+      const item = e.target.closest(".sug-card[data-hero], .sug-row[data-hero]");
       if (item && !e.target.closest("[data-lock]")) lockIn(Number(item.dataset.hero));
     });
 

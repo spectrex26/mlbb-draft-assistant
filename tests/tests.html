@@ -54,7 +54,7 @@
         const recs = REC.recommendPicks(empty, "blue");
         check("Empty draft scores all 133 heroes", recs.length === 133);
         const maxSum = recs[0].parts.filter(function (p) { return !p.bonus; }).reduce(function (s, p) { return s + p.max; }, 0);
-        check("Main score parts' maximums add up to 100", maxSum === 100, maxSum);
+        check("Main score parts' maximums add up to 100", Math.abs(maxSum - 100) < 0.001, maxSum);
         check("Every score is between 0 and 100", recs.every(function (r) { return r.total >= 0 && r.total <= 100; }));
         check("Every score has an explanation", recs.every(function (r) { return r.parts.every(function (p) { return p.reasons.length > 0; }); }));
 
@@ -68,7 +68,7 @@
         // Lane fit
         const ctx = REC.buildContext(d, "blue");
         check("Roam-only hero gets 0 lane points when Roam is taken", part(REC.scoreHero(id("Franco"), ctx), "lane").points === 0);
-        check("Hero whose main lane is open gets full lane points (" + W.lane + ")", part(REC.scoreHero(id("Layla"), ctx), "lane").points === W.lane);
+        (function () { const lp = part(REC.scoreHero(id("Layla"), ctx), "lane"); check("Hero whose main lane is open gets full lane points", Math.abs(lp.points - lp.max) < 0.1, lp.points + "/" + lp.max); })();
 
         // Counter rules: vs mobile assassins, Khufra (AntiDash, CC) should beat Layla
         const d2 = draftWith([], ["Gusion", "Fanny", "Lancelot"]);
@@ -80,9 +80,9 @@
         // Strategy triangle
         const d3 = draftWith([], ["Tigreal", "Estes", "Pharsa"]);
         const c3 = REC.buildContext(d3, "blue");
-        check("Pickoff hero counters Teamfight enemy (full strategy points)", part(REC.scoreHero(id("Saber"), c3), "strategy").points === W.strategy);
+        (function () { const sp = part(REC.scoreHero(id("Saber"), c3), "strategy"); check("Pickoff hero counters Teamfight enemy (full strategy points)", Math.abs(sp.points - sp.max) < 0.1, sp.points + "/" + sp.max); })();
         check("Splitpush hero is countered by Teamfight enemy (10% of strategy points)",
-          part(REC.scoreHero(id("Sun"), c3), "strategy").points === Math.round(W.strategy * 0.1 * 10) / 10);
+          (function () { const p = part(REC.scoreHero(id("Sun"), c3), "strategy"); return Math.abs(p.points - p.max * 0.1) < 0.1; })());
 
         // Composition
         const d4 = draftWith(["Tigreal", "Ling", "Layla"], []);
@@ -150,7 +150,7 @@
           top5.map(function (h) { return MLBB.heroById[h].name; }).join(", "));
 
         const m = part(REC.scoreHero(id("Freya"), REC.buildContext(empty, "blue")), "meta");
-        check("Every recommendation has a META part worth " + MLBB.rules.WEIGHTS.meta, m && m.max === MLBB.rules.WEIGHTS.meta);
+        check("META part is the biggest part on an early pick (phase weights)", m && m.max > MLBB.rules.WEIGHTS.meta, m && m.max);
         check("META explains itself with tier and rates", m && /Tier [SABCDEF]/.test(m.reasons[0]));
 
         // Combos found in recorded games
@@ -351,6 +351,44 @@
         heard("Lancelot", "Lancelot");
         heard("ban", null);
         heard("hello there", null);
+      });
+
+      section("Stage 11 – Smarter suggestions (coverage, prediction, phase)");
+      safe("smart", function () {
+        // Counter by coverage: shows how many enemy picks the hero answers
+        const d = draftWith([], ["Gloo", "Guinevere", "Eudora"]);
+        const ctx = REC.buildContext(d, "blue");
+        const c = part(REC.scoreHero(id("Khufra"), ctx), "counter");
+        check("Counter part lists covered / countered enemies", Array.isArray(c.covered) && Array.isArray(c.countered) && c.enemies === 3);
+        const best = REC.recommendPicks(d, "blue").map(function (r) { return part(r, "counter"); })
+          .sort(function (a, b) { return b.points - a.points; })[0];
+        check("Top counter hero covers at least 2 of 3 enemies", best.covered.length >= 2, best.reasons[0]);
+
+        // Phase weights
+        check("Early pick: META weighs more than late", REC.buildContext(draftWith([], []), "blue").weights.meta >
+          REC.buildContext(draftWith(["Tigreal", "Ling", "Pharsa"], ["Gloo"]), "blue").weights.meta);
+        const lw = REC.buildContext(draftWith(["Tigreal", "Ling", "Pharsa"], ["Gloo"]), "blue").weights;
+        check("Phase weights still add up to 100", Math.abs(Object.keys(lw).reduce(function (s, k) { return s + lw[k]; }, 0) - 100) < 0.001);
+
+        // Enemy prediction reads their bans (pro data: teams that ban Khufra pick Fanny far more often)
+        const t = E.createDraft("tournament", {});
+        E.applyAction(t, id("Masha"));     // blue ban
+        E.applyAction(t, id("Khufra"));    // red ban
+        const pred = REC.predictPicks(t, "red");
+        check("Prediction returns likely enemy picks", pred.length > 0 && pred.every(function (p) { return E.isHeroAvailable(t, p.heroId); }));
+        const fanny = pred.find(function (p) { return p.heroId === id("Fanny"); });
+        check("Red banned Khufra → Fanny is a likely Red pick, with the reason", !!fanny && fanny.why.length > 0,
+          pred.map(function (p) { return MLBB.heroById[p.heroId].name; }).join(", "));
+        check("Shares are between 0 and 1", pred.every(function (p) { return p.share > 0 && p.share <= 1; }));
+
+        // Bans target the predicted pick
+        const bans = REC.recommendBans(t, "blue");
+        check("Ban suggestions include a 'likely enemy pick' part", bans.some(function (r) { return part(r, "predicted"); }));
+
+        // All-magic team: another magic hero is marked down
+        const mg = draftWith(["Eudora", "Kagura", "Gloo"], []);
+        const comp = part(REC.scoreHero(id("Pharsa"), REC.buildContext(mg, "blue")), "composition");
+        check("All-magic team: a 4th magic hero gets a damage warning", comp.reasons.some(function (r) { return /all magic/.test(r); }), comp.reasons.join(" | "));
       });
     };
   </script>

@@ -41,8 +41,30 @@ window.MLBB = window.MLBB || {};
     myTier: { S: 6, A: 4, B: 2, C: 0, D: -2, E: -3, F: -4 },
     // Comfort heroes (stars): added to YOUR team's picks; in YOUR ban
     // suggestions the same amount is taken away (don't ban your own hero)
-    comfort: { 1: 3, 2: 6, 3: 10 }
+    comfort: { 1: 3, 2: 6, 3: 10 },
+    // Ban suggestions: the hero the enemy is most likely to pick next
+    // (read from their bans, picks and META) gets the full +8.
+    predicted: 8,
+    // Pick suggestions: counters a hero the enemy is likely to pick next.
+    preCounter: 4,
+    // Players usually pick this hero late (last picks) but it would go early: -2
+    timing: 2
   };
+
+  /* Draft phase changes what matters most (weights are re-scaled to 100):
+     early picks: META and safe blind picks count more, counters less;
+     late picks: counters and recorded matchups count more.             */
+  const PHASE = {
+    early: { meta: 1.15, counter: 0.75, statsMatchup: 0.8 },   // 0-1 own picks
+    mid:   {},                                                  // 2 own picks
+    late:  { meta: 0.85, counter: 1.3, statsMatchup: 1.2 }     // 3-4 own picks
+  };
+
+  /* Counter by COVERAGE: a hero that answers more of the enemy's picks
+     ranks higher than one that hard-counters only one of them.
+     A matchup of +0.25 or better (or a recorded 57%+ win rate) = covered,
+     -0.25 or worse = this hero is countered by that enemy.             */
+  const COVERAGE = { covered: 0.25, recordedRate: 0.57, average: 0.3, spread: 0.35, counteredWeight: 0.6 };
 
   /* Before the enemy has picked (blind pick), how strongly the hand-written
      counter and synergy rules move the score. 2 = their full effect,
@@ -172,6 +194,8 @@ window.MLBB = window.MLBB || {};
     COMPOSITION: COMPOSITION,
     LEARNING: LEARNING,
     BONUS: BONUS,
+    PHASE: PHASE,
+    COVERAGE: COVERAGE,
     BLIND_RULE_STRENGTH: BLIND_RULE_STRENGTH,
     SPIKE_VALUE: { Early: 1, Mid: 2, Late: 3 }
   };

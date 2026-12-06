@@ -85,24 +85,179 @@
 
     // The quick button only works when the suggestion is for the team on turn
     const canLock = info.stepTeam && info.stepTeam === info.team;
-    const cards = (info.results || []).slice(0, 8).map(function (r) {
+    const results = info.results || [];
+    function lockBtn(r) {
+      return canLock ? '<button class="sug-lock btn-' + info.stepTeam + '" data-lock="' + r.heroId + '">' +
+        (info.stepType === "ban" ? "Ban" : "Pick") + "</button>" : "";
+    }
+    const cards = results.slice(0, 4).map(function (r) {
       return '<div class="sug-card" data-hero="' + r.heroId + '">' +
         ui.avatar(r.hero, "md") +
         '<div class="sug-text"><b>' + r.hero.name + "</b>" +
           '<span class="muted small">' + (info.kind === "ban" ? r.hero.roles[0] : (r.lane || "")) + "</span>" +
           '<div class="sug-tags">' + tagHtml(shortTags(r, info.kind)) + "</div>" +
         "</div>" +
-        '<div class="sug-side">' + ui.scoreBadge(r) +
-          (canLock ? '<button class="sug-lock btn-' + info.stepTeam + '" data-lock="' + r.heroId + '">' +
-            (info.stepType === "ban" ? "Ban" : "Pick") + "</button>" : "") +
-        "</div>" +
+        '<div class="sug-side">' + ui.scoreBadge(r) + lockBtn(r) + "</div>" +
       "</div>";
     }).join("");
 
+    if (!cards) {
+      container.innerHTML = '<div class="sug-head"><h3>' + title + "</h3>" + adviseSelect + "</div>" +
+        '<p class="muted small">No more picks. See the team analysis below, then save the result after your match.</p>';
+      return;
+    }
+
+    // One compact row inside a box: avatar, name, why (one line), score, button
+    function row(r, line, bad) {
+      return '<div class="sug-row" data-hero="' + r.heroId + '">' + ui.avatar(r.hero, "sm") +
+        '<div class="sug-text"><b>' + r.hero.name + ' <span class="muted small">' + (info.kind === "ban" ? r.hero.roles[0] : (r.lane || "")) + "</span></b>" +
+        '<span class="sug-why' + (bad ? " bad" : "") + '">' + ui.escapeHtml(line) + "</span></div>" +
+        '<div class="sug-side">' + ui.scoreBadge(r) + lockBtn(r) + "</div></div>";
+    }
+    function box(icon, head, sub, rows) {
+      return '<div class="sug-box"><div class="sb-head"><b>' + icon + " " + head + "</b>" +
+        (sub ? '<span class="small muted">' + sub + "</span>" : "") + "</div>" +
+        (rows || '<p class="muted small">Nothing to show yet.</p>') + "</div>";
+    }
+
+    const team = info.team, enemy = other(team);
+    const draft = info.draft;
+    const allyIds = E.getTeam(draft, team).picks.map(function (p) { return p.heroId; });
+    const enemyIds = E.getTeam(draft, enemy).picks.map(function (p) { return p.heroId; });
+    const lanesOk = function (r) { const l = part(r, "lane"); return !l || l.points > 0; };
+
+    let boxes = "";
+    if (info.kind === "pick") {
+      // 🛡 Counter enemy: how many enemy picks it answers (+ recorded matchups)
+      const counterRows = results.filter(lanesOk).map(function (r) {
+        const c = part(r, "counter"), s = part(r, "statsMatchup"), pc = part(r, "preCounter");
+        // How many enemies it answers comes first, then how strongly
+        const cover = c.covered ? c.covered.length - 0.6 * c.countered.length : 0;
+        return { r: r, key: cover + 0.5 * c.points / c.max + 0.2 * (s ? s.points / s.max : 0.5) + (pc ? 0.3 * pc.points / pc.max : 0) + r.total / 400 };
+      }).sort(function (a, b) { return b.key - a.key; }).slice(0, 4).map(function (x) {
+        const c = part(x.r, "counter"), pc = part(x.r, "preCounter");
+        let line = c.covered && c.covered.length ? "Counters " + c.covered.length + "/" + c.enemies + ": " + c.covered.join(", ")
+          : pc ? pc.reasons[0].replace(/^\+ /, "") : stripSign(c.reasons[0]);
+        if (c.countered && c.countered.length) line += " · weak vs " + c.countered.join(", ");
+        return row(x.r, line, !(c.covered && c.covered.length) && !pc);
+      }).join("");
+      const enemyNames = enemyIds.map(function (id) { return MLBB.heroById[id].name; }).join(", ");
+      boxes += box("🛡", "COUNTER ENEMY", enemyIds.length ? "vs " + enemyNames : "Enemy hasn't picked — safest blind picks", counterRows);
+
+      // 🤝 Fits your team: synergy, combos, damage mix, frontline, timing, strategy
+      const fitRows = results.filter(lanesOk).map(function (r) {
+        let key = 0;
+        ["synergy", "composition", "powerSpike", "strategy", "lane"].forEach(function (k) { const p = part(r, k); if (p) key += p.points / p.max; });
+        const combo = part(r, "combo");
+        if (combo) key += combo.points / combo.max;
+        // First pick: flexible heroes (more lanes) hide the plan from the enemy
+        if (!allyIds.length) key += 0.4 * (r.hero.lanes.length - 1);
+        return { r: r, key: key + r.total / 200 };
+      }).sort(function (a, b) { return b.key - a.key; }).slice(0, 4).map(function (x) {
+        const good = fitReason(x.r, "+"), bad = fitReason(x.r, "–");
+        const flex = x.r.hero.lanes.length > 1 ? "Flex pick: " + x.r.hero.lanes.join(" / ") + " — hides your plan" : "";
+        return row(x.r, good || (!allyIds.length && flex) || bad || "Keeps the team balanced", !good && !!bad);
+      }).join("");
+      boxes += box("🤝", "FITS YOUR TEAM", balanceLine(allyIds, enemyIds, E.openLanes(draft, team)), fitRows);
+    } else if (info.kind === "ban") {
+      // Ban suggestions are scored from the ENEMY's side
+      const likely = results.filter(function (r) { return part(r, "predicted"); })
+        .sort(function (a, b) { return part(b, "predicted").points - part(a, "predicted").points; }).slice(0, 4)
+        .map(function (r) { return row(r, stripSign(part(r, "predicted").reasons[0])); }).join("");
+      boxes += box("🎯", "THEIR LIKELY PICKS", "ban what they want next", likely);
+      const vsUs = allyIds.length
+        ? results.map(function (r) { const c = part(r, "counter"); return { r: r, key: c.points / c.max + r.total / 400 }; })
+            .sort(function (a, b) { return b.key - a.key; }).slice(0, 4).map(function (x) {
+              const c = part(x.r, "counter");
+              return row(x.r, c.covered && c.covered.length ? "Counters your " + c.covered.join(", ") : stripSign(c.reasons[0]));
+            }).join("")
+        : results.filter(function (r) { return part(r, "banPriority"); })
+            .sort(function (a, b) { return part(b, "banPriority").points - part(a, "banPriority").points; }).slice(0, 4)
+            .map(function (r) { return row(r, stripSign(part(r, "banPriority").reasons[0])); }).join("");
+      boxes += box("🛡", allyIds.length ? "COUNTERS YOUR TEAM" : "MOST BANNED", allyIds.length ? "protect your picks" : "no picks yet", vsUs);
+    }
+
     container.innerHTML =
-      '<div class="sug-head"><h3>' + title + "</h3>" + adviseSelect + "</div>" +
-      (cards ? '<div class="sug-grid">' + cards + "</div>"
-             : '<p class="muted small">No more picks. See the team analysis below, then log the result after your match.</p>');
+      '<div class="sug-head"><h3>' + title + "</h3>" + phaseChip(results[0], info.kind) + adviseSelect + "</div>" +
+      '<div class="sb-label">⭐ BEST NOW</div><div class="sug-grid">' + cards + "</div>" +
+      (boxes ? '<div class="sug-boxes">' + boxes + "</div>" : "") +
+      enemyStrip(info);
+  }
+
+  function part(r, key) { return r.parts.find(function (p) { return p.key === key; }); }
+  function stripSign(t) { return String(t || "").replace(/^[+–] /, ""); }
+
+  // First good (+) or bad (–) reason about how the hero fits the team
+  function fitReason(r, sign) {
+    const keys = ["combo", "composition", "synergy", "strategy", "powerSpike", "lane"];
+    for (let i = 0; i < keys.length; i++) {
+      const p = part(r, keys[i]);
+      if (!p) continue;
+      const hit = p.reasons.find(function (t) { return t.indexOf(sign + " ") === 0; });
+      if (hit) return stripSign(hit);
+    }
+    return "";
+  }
+
+  // "Early pick: META counts more" — what matters most right now
+  function phaseChip(r, kind) {
+    if (kind === "ban") return '<span class="phase-chip">Ban phase · targets their likely picks</span>';
+    if (!r || !r.phase) return "";
+    const text = { early: "Early pick · META & safe picks count more", mid: "Mid draft · balanced", late: "Late pick · counters count more" }[r.phase];
+    return '<span class="phase-chip phase-' + r.phase + '">' + text + "</span>";
+  }
+
+  /* Team balance in one line: damage mix, frontline, CC, timing, strategy, lanes.
+     Problems are shown in red so the player sees what the team still needs. */
+  function balanceLine(allyIds, enemyIds, open) {
+    if (!allyIds.length) return "First pick — anything fits";
+    const A = MLBB.teamAnalysis.analyzeTeam(allyIds);
+    const En = MLBB.teamAnalysis.analyzeTeam(enemyIds);
+    function item(text, ok) { return '<span class="bal ' + (ok ? "ok" : "need") + '">' + text + "</span>"; }
+    const d = A.damage;
+    const fmt = function (v) { return String(Math.round(v * 10) / 10); };
+    const parts = [
+      item(fmt(d.physical) + " phys / " + fmt(d.magic) + " magic", !(allyIds.length >= 2 && (d.physical === 0 || d.magic === 0))),
+      item(A.max.tank >= 2 ? "frontline ✓" : "needs frontline", A.max.tank >= 2),
+      item(A.total.cc >= MLBB.rules.COMPOSITION.ccTarget ? "CC ✓" : "CC low", A.total.cc >= MLBB.rules.COMPOSITION.ccTarget),
+      item(A.spikeLabel + " game" + (En.count ? " vs " + En.spikeLabel : ""), true)
+    ];
+    if (A.mainStyle) {
+      const C = MLBB.rules.STRATEGY_COUNTERS;
+      const beaten = En.mainStyle && C[En.mainStyle] === A.mainStyle;
+      parts.push(item(A.mainStyle + (En.mainStyle ? " vs " + En.mainStyle : ""), !beaten));
+    }
+    if (open.length) parts.push(item("need " + open.join(", "), true));
+    return parts.join(" ");
+  }
+
+  /* 👁 What the enemy will probably pick next (from their bans, picks and META),
+     and a warning when they banned one of the player's comfort heroes. */
+  function enemyStrip(info) {
+    if (info.kind !== "pick" && info.kind !== "ban") return "";
+    // Picks: the enemy of the advised team. Bans: the team the bans are against.
+    const enemy = other(info.team);
+    const list = MLBB.recommender.predictPicks(info.draft, enemy).slice(0, 4);
+    let html = "";
+    if (list.length) {
+      html += '<div class="enemy-strip"><b>👁 ' + TEAM[enemy] + " LIKELY NEXT:</b>" + list.map(function (p) {
+        const h = MLBB.heroById[p.heroId];
+        return '<span class="pattern-chip" data-hero="' + p.heroId + '" title="' + ui.escapeHtml(p.why.join(" · ") || "META pick rate + open lanes") + '">' +
+          ui.avatar(h, "sm") + h.name + (p.why.length ? " <i>⚑</i>" : "") + "</span>";
+      }).join("") + "</div>";
+      // Why (visible, phones have no hover): what their bans / picks say
+      const whys = [];
+      list.forEach(function (p) { p.why.forEach(function (w) { if (whys.length < 2) whys.push("⚑ " + w); }); });
+      if (whys.length) html += '<p class="small enemy-why">' + ui.escapeHtml(whys.join(" · ")) + "</p>";
+    }
+    if (MLBB.myComfort) {
+      const bannedMine = (E.getTeam(info.draft, enemy).bans || []).filter(function (id) { return MLBB.myComfort.get(id) > 0; });
+      if (bannedMine.length) {
+        html += '<p class="small enemy-note">⚠ ' + TEAM[enemy] + " banned your comfort hero " +
+          bannedMine.map(function (id) { return MLBB.heroById[id].name; }).join(", ") + " — they may be targeting you.</p>";
+      }
+    }
+    return html;
   }
 
   /* ---------- "Draft complete" dialog: save / later / just testing ---------- */

@@ -8,7 +8,10 @@
    BONUSES (from recorded games and the player):
          + Combo (-5 to +10): best recorded pair/trio with our picks
          + Steal pick (0 to +6): hero completes a winning combo for the enemy
-         + My tier list (-2 to +6)
+         + My tier list (-4 to +6), Comfort hero (+3 to +10)
+         + Likely enemy pick (bans only, 0 to +8), Pre-counter (0 to +4), Pick timing (-2)
+   The weights change with the draft phase (early: META more, late: counters
+   more) and are re-scaled to 100. Counter = COVERAGE of the enemy picks.
    Total is capped to 0-100. Weights and bonuses live in js/data/rules.js.
    "Recorded games" = all pro games + the player's logged matches.
 
@@ -124,27 +127,43 @@ window.MLBB = window.MLBB || {};
     return { points: max * value, max: max, reasons: ["No allies yet — average combo potential with available heroes: " + pct(avg)] };
   }
 
-  // 1. COUNTER (25)
+  /* 1. COUNTER by COVERAGE
+     How many of the enemy's picks does this hero answer?  A hero that
+     counters 3 of 3 enemies beats one that hard-counters only 1 of them.
+     covered   = rules matchup +0.25 or better, OR a recorded 57%+ win rate
+     countered = matchup -0.25 or worse (that enemy beats this hero)
+     The average matchup (lane opponent counts double) still matters too. */
   function scoreCounter(hero, ctx) {
     const max = W.counter;
     if (!ctx.enemies.length) return blindPickSafety(hero, ctx);
+    const C = R.COVERAGE;
+    const PA = MLBB.proAnalysis;
 
     let sum = 0, weightSum = 0, all = [];
+    const covered = [], countered = [];
     ctx.enemies.forEach(function (enemy) {
       const m = matchup(hero, enemy.hero);
       const sameLane = enemy.lane && enemy.lane === ctx.lane;
       const w = sameLane ? R.LANE_OPPONENT_MULTIPLIER : 1;
       sum += m.value * w;
       weightSum += w;
+      const rec = PA && PA.hasData() ? PA.vs(hero.id, enemy.hero.id) : null;
+      if (m.value >= C.covered || (rec && rec.rate >= C.recordedRate)) covered.push(enemy.hero.name);
+      else if (m.value <= -C.covered || (rec && rec.rate <= 1 - C.recordedRate)) countered.push(enemy.hero.name);
       m.reasons.forEach(function (r) {
         all.push({ v: r.v * w, text: r.text + (sameLane ? " (lane opponent)" : "") });
       });
     });
+    const n = ctx.enemies.length;
     const avg = sum / weightSum;
-    const points = max / 2 + (max / 2) * avg;
-    const reasons = topReasons(all, 4);
+    const share = (covered.length - C.counteredWeight * countered.length) / n;
+    const points = max * clamp(0.5 + C.average * avg + C.spread * share, 0, 1);
+    const reasons = [];
+    if (covered.length) reasons.push("+ Counters " + covered.length + "/" + n + " enemy picks: " + covered.join(", "));
+    if (countered.length) reasons.push("– Countered by " + countered.join(", "));
+    topReasons(all, 3).forEach(function (r) { reasons.push(r); });
     if (!reasons.length) reasons.push("No strong counter relationship with the enemy picks");
-    return { points: points, max: max, reasons: reasons };
+    return { points: points, max: max, reasons: reasons, covered: covered, countered: countered, enemies: n };
   }
 
   // 2. SYNERGY (20)
@@ -196,7 +215,12 @@ window.MLBB = window.MLBB || {};
     else if (team.damage.physical === 0 && givesP) { points += C.damageMix; reasons.push("+ Adds physical damage the team is missing"); }
     else {
       const same = hero.damage === "Physical" ? team.damage.physical : hero.damage === "Magic" ? team.damage.magic : 0;
-      if (same >= 3) { reasons.push("– Team already has " + same + " " + hero.damage.toLowerCase() + " damage heroes"); }
+      const otherType = hero.damage === "Physical" ? team.damage.magic : hero.damage === "Magic" ? team.damage.physical : 1;
+      if (same >= 2 && otherType === 0) {
+        // e.g. 3 magic heroes and no physical: the enemy just builds magic defence
+        points -= C.damageMix * 0.6;
+        reasons.push("– Team would be all " + hero.damage.toLowerCase() + " damage (" + (same + 1) + " heroes) — easy to itemise against");
+      } else if (same >= 3) { reasons.push("– Team already has " + same + " " + hero.damage.toLowerCase() + " damage heroes"); }
       else points += C.damageMix * 0.6;
     }
 
@@ -385,6 +409,104 @@ window.MLBB = window.MLBB || {};
       reasons: [(points >= 0 ? "+ " : "– ") + "Your tier list: " + found.lane + " " + found.tier] };
   }
 
+  // PREDICTED (ban suggestions only): the enemy is likely to pick this hero next
+  function bonusPredicted(hero, ctx) {
+    if (!ctx.forBan || !ctx.predicted.length) return null;
+    const i = ctx.predicted.findIndex(function (x) { return x.heroId === hero.id; });
+    if (i === -1) return null;
+    const p = ctx.predicted[i];
+    const points = R.BONUS.predicted * p.share / ctx.predicted[0].share;
+    return { points: points, max: R.BONUS.predicted,
+      reasons: ["+ Enemy's #" + (i + 1) + " likely next pick" + (p.why.length ? ": " + p.why[0] : " (META + open lanes)")] };
+  }
+
+  // PRE-COUNTER (pick suggestions): counters a hero the enemy is likely to pick next
+  function bonusPreCounter(hero, ctx) {
+    if (ctx.forBan || !ctx.predicted.length || ctx.enemies.length >= 5) return null;
+    const top = ctx.predicted[0].share;
+    let best = null;
+    ctx.predicted.slice(0, 3).forEach(function (p) {
+      if (p.heroId === hero.id) return;
+      const v = staticMatchup(hero, MLBB.heroById[p.heroId]) * (p.share / top);
+      if (!best || v > best.v) best = { v: v, heroId: p.heroId };
+    });
+    if (!best || best.v < 0.2) return null;
+    return { points: R.BONUS.preCounter * clamp(best.v / 0.6, 0, 1), max: R.BONUS.preCounter,
+      reasons: ["+ Ready for their likely next pick " + MLBB.heroById[best.heroId].name + " (counters it)"] };
+  }
+
+  // TIMING: players usually pick this hero LATE (it is easy to counter), but this is an early pick
+  function bonusTiming(hero, ctx) {
+    if (ctx.forBan || ctx.phase !== "early") return null;
+    const o = MLBB.proAnalysis.pickOrder(hero.id);
+    if (!o || o.n < 4 || o.avg < 4) return null;
+    return { points: -R.BONUS.timing, max: R.BONUS.timing,
+      reasons: ["– Usually picked late (pick " + o.avg.toFixed(1) + " of 5 in saved matches) — easy to counter if shown early"] };
+  }
+
+  /* ================= ENEMY PREDICTION ================= */
+
+  /* Which heroes is `team` most likely to pick next?
+     Reads: META pick rate, the team's own BANS (teams ban what counters
+     their plan: ban Khufra -> pick Fanny), winning combos with the heroes
+     they already picked, and which lanes they still need.
+     Returns [{ heroId, share (0-1, all candidates add to 1), why: [] }], top first. */
+  function predictPicks(draft, team) {
+    const PA = MLBB.proAnalysis;
+    if (!PA || !PA.hasData()) return [];
+    const T = E.getTeam(draft, team);
+    if (T.picks.length >= 5) return [];
+    const open = E.openLanes(draft, team);
+    const bans = T.bans || [];
+    const picked = T.picks.map(function (p) { return p.heroId; });
+    const stats = PA.compute().heroes;
+    const list = [];
+    MLBB.heroes.forEach(function (h) {
+      if (!E.isHeroAvailable(draft, h.id)) return;
+      const s = stats[h.id];
+      if (!s) return;
+      const laneF = open.indexOf(h.lanes[0]) !== -1 ? 1 : h.lanes.some(function (l) { return open.indexOf(l) !== -1; }) ? 0.5 : 0;
+      if (!laneF) return;
+      // presence (picked OR banned): a hero that is always banned is wanted, not unpopular
+      let score = (s.presence + 0.02) * laneF;
+      const why = [];
+      bans.forEach(function (b) {
+        const L = PA.banLift(b, h.id);
+        if (!L) return;
+        score *= clamp(L.lift, 0.5, 3);
+        if (L.lift >= 1.5 && L.n >= 3) why.push("teams that ban " + MLBB.heroById[b].name + " pick " + h.name + " " + L.lift.toFixed(1) + "× more often");
+      });
+      if (picked.length) {
+        const combos = PA.combosWith(h.id, picked);
+        if (combos.length && combos[0].stats.rate > 0.5) {
+          score *= 1 + clamp((combos[0].stats.rate - 0.5) * 3, 0, 0.8);
+          if (combos[0].stats.rate >= 0.58) why.push("combos with their " + heroNames(combos[0].heroes.slice(1)));
+        }
+      }
+      list.push({ heroId: h.id, score: score, why: why });
+    });
+    const total = list.reduce(function (t, x) { return t + x.score; }, 0) || 1;
+    list.forEach(function (x) { x.share = x.score / total; });
+    return list.sort(function (a, b) { return b.score - a.score; }).slice(0, 6);
+  }
+
+  /* ================= DRAFT PHASE ================= */
+
+  // early = the team has 0-1 picks, mid = 2, late = 3-4
+  function phaseOf(ctx) {
+    const n = ctx.forBan ? Math.max(ctx.allies.length, ctx.enemies.length) : ctx.allies.length;
+    return n <= 1 ? "early" : n === 2 ? "mid" : "late";
+  }
+  // The weights for this phase, re-scaled so they still add up to 100
+  function phaseWeights(phase) {
+    const mult = R.PHASE[phase] || {};
+    const w = {};
+    let sum = 0;
+    Object.keys(W).forEach(function (k) { w[k] = W[k] * (mult[k] || 1); sum += w[k]; });
+    Object.keys(w).forEach(function (k) { w[k] = w[k] * 100 / sum; });
+    return w;
+  }
+
   /* ================= PUBLIC FUNCTIONS ================= */
 
   // Build everything the scoring parts need to know about the draft, once.
@@ -398,7 +520,7 @@ window.MLBB = window.MLBB || {};
     const mine = E.getTeam(draft, team).picks;
     const theirs = E.getTeam(draft, enemyTeam).picks;
     function withHero(p) { return { hero: MLBB.heroById[p.heroId], lane: p.lane }; }
-    return {
+    const ctx = {
       team: team,
       forBan: !!forBan,
       // Picks: is this the player's team?  Bans (scored from the enemy's side):
@@ -413,6 +535,12 @@ window.MLBB = window.MLBB || {};
       // Heroes nobody has banned or picked yet (used for blind-pick scoring)
       pool: MLBB.heroes.filter(function (h) { return E.isHeroAvailable(draft, h.id); })
     };
+    ctx.phase = phaseOf(ctx);
+    ctx.weights = phaseWeights(ctx.phase);
+    // Pick suggestions: what will the ENEMY pick next?  Ban suggestions are scored
+    // from the enemy's side, so there it is the scored team itself.
+    ctx.predicted = predictPicks(draft, forBan ? team : other);
+    return ctx;
   }
 
   function colorFor(total) {
@@ -437,14 +565,15 @@ window.MLBB = window.MLBB || {};
 
     // Resize each part to its weight, e.g. lane 20/20 -> 16/16 (see WEIGHTS in rules.js)
     parts.forEach(function (p) {
-      const target = W[p.key];
+      const target = ctx.weights[p.key];
       if (target && p.max !== target) { p.points = p.points * target / p.max; p.max = target; }
     });
 
     // Bonuses (marked so the UI can show them separately)
     [["combo", "Combo bonus", bonusCombo], ["steal", "Steal-pick bonus", bonusSteal],
       ["banPriority", "Ban priority", bonusBanPriority], ["myTier", "My tier list", bonusMyTier],
-      ["comfort", "Comfort hero", bonusComfort]]
+      ["comfort", "Comfort hero", bonusComfort], ["predicted", "Likely enemy pick", bonusPredicted],
+      ["preCounter", "Pre-counter", bonusPreCounter], ["timing", "Pick timing", bonusTiming]]
       .forEach(function (b) {
         const r = b[2](hero, ctx);
         if (r) parts.push(Object.assign({ key: b[0], label: b[1], bonus: true }, r));
@@ -453,7 +582,7 @@ window.MLBB = window.MLBB || {};
     let total = 0;
     parts.forEach(function (p) { p.points = round1(p.points); total += p.points; });
     total = Math.round(clamp(total, 0, 100));
-    return { heroId: heroId, hero: hero, lane: ctx.lane, total: total, color: colorFor(total), parts: parts };
+    return { heroId: heroId, hero: hero, lane: ctx.lane, total: total, color: colorFor(total), parts: parts, phase: ctx.phase };
   }
 
   function scoreAll(ctx, draft) {
@@ -483,6 +612,7 @@ window.MLBB = window.MLBB || {};
     recommendPicks: recommendPicks,
     recommendBans: recommendBans,
     matchup: matchup,
+    predictPicks: predictPicks,
     pairSynergy: pairSynergy,
     colorFor: colorFor
   };

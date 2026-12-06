@@ -55,7 +55,7 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 | Part | Max | Meaning |
 |---|---|---|
 | META | 20 | from all recorded games combined: pick + ban rate, win rate, trend, latest patch |
-| Counter | 18 | counter rules vs each enemy pick (lane opponent counts double); half strength before enemy picks |
+| Counter | 18 | **coverage**: how many of the enemy picks the hero counters (3/3 beats 1/3), lane opponent counts double; blind-pick safety before enemy picks |
 | Lane fit | 16 | full if main lane open · 70% other lane open · 0 no lane |
 | Synergy | 12 | synergy rules with your picks (initiator + burst, peel + late carry, CC chains…) |
 | Composition | 12 | damage mix, frontline, CC, engage, sustain |
@@ -72,8 +72,26 @@ Never change an existing hero's id (saved matches refer to it). Run the tests af
 | Ban priority | 0 to +10 | ban suggestions only: how often the hero is banned in recorded games |
 | My tier list | −4 to +6 | your own S–F tiers **per lane** (e.g. Fredrinn Jungle A, Roam D), sorted by dragging heroes in the My Heroes tab (S +6, A +4, B +2, C 0, D −2, E −3, F −4). Uses the hero's best tier among the lanes your team still has open |
 | Comfort hero | +3 / +6 / +10 | heroes you play well (★ / ★★ / ★★★), your team's picks only; same amount taken off in your ban suggestions |
+| Likely enemy pick | 0 to +8 | ban suggestions only: the enemy's most likely next pick (from their bans, combos, open lanes, META) |
+| Pre-counter | 0 to +4 | counters one of the enemy's likely next picks |
+| Pick timing | −2 | early pick of a hero players usually pick last (from saved matches) |
 
 🟢 70+ strong · 🟡 50–69 situational · 🔴 below 50 weak. Every number is in `js/data/rules.js`.
+
+**Draft phase:** on your first 2 picks META counts more and counters less; on your last picks counters and recorded
+matchups count more (`PHASE` in `rules.js`; parts are re-scaled to 100).
+
+### The suggestion box
+
+- **⭐ Best now**: highest total score.
+- **🛡 Counter enemy**: heroes that answer the most enemy picks ("Counters 3/3: Gloo, Guinevere, Eudora"); heroes whose lanes are taken are left out.
+- **🤝 Fits your team**: synergy, recorded combos, damage mix (warns when the team would be all magic / all physical), frontline, CC,
+  power-spike timing and strategy. A coloured line shows what the team still needs.
+- **👁 Enemy likely next**: predicted from the enemy's **bans** (teams ban what counters their plan: in pro games, teams that ban
+  Khufra pick Fanny about 4× more often), their combos, open lanes and META. Ban suggestions show **🎯 Their likely picks** and
+  **🛡 Counters your team**. A warning shows when the enemy bans one of your comfort heroes.
+- **Pick order:** Liquipedia stores pro heroes by **lane** (EXP, Jungle, Mid, Gold, Roam), not by pick order, so pick timing is learned
+  from matches saved in the app (each team's picks are saved in order; the mode gives the ban/pick sequence).
 
 ## Hero portraits
 
