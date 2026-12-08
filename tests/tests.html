@@ -541,6 +541,17 @@
       while (E.currentStep(rk2).type === "ban") E.applyAction(rk2, MLBB.heroes.find(function (h) { return E.canUse(rk2, h.id) && h.id !== fred; }).id);
       check("Rank: a banned hero can't be picked", !E.applyAction(rk2, fred).ok);
       check("Actions after completion are rejected", !E.applyAction(d, free[0]).ok);
+
+      // Skip ban: a team may leave a ban unused
+      const sk = E.createDraft("tournament", {});
+      check("Skip ban works on a ban step", E.skipBan(sk).ok && sk.actions.length === 1 && E.currentStep(sk).team === "red");
+      check("A skipped ban is not a banned hero", E.getTeam(sk, "blue").bans.length === 0 && E.getTeam(sk, "blue").skippedBans === 1 &&
+        MLBB.heroes.every(function (h) { return E.isHeroAvailable(sk, h.id); }));
+      while (E.currentStep(sk).type === "ban") E.skipBan(sk);
+      check("A pick can't be skipped", !E.skipBan(sk).ok);
+      check("Picks still work after skipped bans", E.applyAction(sk, MLBB.heroes[0].id).ok);
+      E.undo(sk); E.undo(sk);
+      check("Undo removes a skipped ban", E.currentStep(sk).type === "ban");
     });
 
     /* Later stages add their tests below (see testsStage4 / testsStage5) */

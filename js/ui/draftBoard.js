@@ -178,11 +178,15 @@
 
     // Bans
     let bansHtml = "";
+    // This team's bans in order, skipped ones included (shown as "–")
+    const teamBans = draft.actions.filter(function (a) { return a.team === team && a.type === "ban"; });
     for (let i = 0; i < banSlots; i++) {
-      const heroId = data.bans[i];
-      const active = !heroId && step && step.team === team && step.type === "ban" && i === data.bans.length;
-      bansHtml += '<div class="ban-slot' + (active ? " active" : "") + '">' +
-        (heroId ? ui.avatar(MLBB.heroById[heroId], "sm") + '<span class="ban-x">✕</span>' : "") + "</div>";
+      const a = teamBans[i];
+      const active = !a && step && step.team === team && step.type === "ban" && i === teamBans.length;
+      bansHtml += a && a.skipped
+        ? '<div class="ban-slot skipped" title="Ban skipped">–</div>'
+        : '<div class="ban-slot' + (active ? " active" : "") + '">' +
+          (a ? ui.avatar(MLBB.heroById[a.heroId], "sm") + '<span class="ban-x">✕</span>' : "") + "</div>";
     }
     if (!banSlots) bansHtml = '<span class="muted">No bans in this mode</span>';
 
@@ -234,6 +238,11 @@
       return;
     }
     container.innerHTML = '<ol class="history">' + draft.actions.map(function (a, i) {
+      if (a.skipped) {
+        return '<li class="hist-' + a.team + '"><span class="hist-step">' + (i + 1) + "</span>" +
+          '<span class="hist-team">' + a.team.toUpperCase() + "</span>" +
+          '<span class="hist-type hist-ban">BAN</span><span class="muted">skipped (no ban)</span></li>';
+      }
       const h = MLBB.heroById[a.heroId];
       return '<li class="hist-' + a.team + '">' +
         '<span class="hist-step">' + (i + 1) + "</span>" +

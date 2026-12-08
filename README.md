@@ -228,6 +228,8 @@ To run the GitHub part right now: GitHub → *Actions* tab → *Auto-update data
   selected; you still press BAN / PICK yourself (`js/ui/voiceSearch.js`, uses the browser's own speech recognition —
   Chrome, Edge, Android, iPhone Safari; the button is hidden where it isn't supported). Short names that speech engines turn into
   normal words ("Ling" → "link", "Chou" → "show") are matched by how they sound; filler words ("ban", "okay", "gold lane") are ignored.
+- **⏭ Skip ban:** when a team doesn't use a ban (or the timer runs out), tap **Skip ban** in the bottom bar. The slot shows "–";
+  Undo brings it back. Skipped bans are not saved as banned heroes.
 - **Rank bans:** in Rank mode both teams ban at the same time in the real game, so the enemy may ban the same
   hero as you. The app allows that (a team still can't ban one hero twice). Picks stay unique.
 

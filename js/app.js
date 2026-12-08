@@ -52,7 +52,7 @@
         // Rebuild the sequence in case draftModes.js was changed
         state.draft.sequence = MLBB.draftModes.buildSequence(state.mode, state.options);
         state.draft.actions = state.draft.actions.slice(0, state.draft.sequence.length)
-          .filter(function (a) { return MLBB.heroById[a.heroId]; });
+          .filter(function (a) { return a.skipped || MLBB.heroById[a.heroId]; });
         state.resume = state.draft.actions.length > 0 && !E.isComplete(state.draft)
           ? { mode: state.mode, options: JSON.parse(JSON.stringify(state.options)), step: state.draft.actions.length + 1, of: state.draft.sequence.length } : null;
         return;
@@ -150,12 +150,23 @@
   // Double pick: both heroes of a pair, one after the other
   function lockPair(a, b) { if (lockIn(a)) lockIn(b); }
 
+  // The team on turn doesn't ban this time (no hero is used)
+  function skipBan() {
+    const r = E.skipBan(state.draft);
+    if (!r.ok) { toast(r.error, true); return; }
+    toast(r.action.team.toUpperCase() + " skipped a ban");
+    state.selectedHeroId = null;
+    if (E.isComplete(state.draft)) state.showDone = "ask";
+    save();
+    render();
+  }
+
   function undo() {
     const removed = E.undo(state.draft);
     if (!removed) { toast("Nothing to undo.", true); return; }
     state.showDone = false;
     state.pairFirst = null;
-    toast("Undid " + removed.type + " of " + MLBB.heroById[removed.heroId].name);
+    toast(removed.skipped ? "Undid skipped ban" : "Undid " + removed.type + " of " + MLBB.heroById[removed.heroId].name);
     save();
     render();
   }
@@ -424,6 +435,7 @@
     // Action bar at the bottom: lock in, or clear the selection
     $("actionBar").addEventListener("click", function (e) {
       if (e.target.id === "lockBtn") { lockIn(Number(e.target.dataset.hero)); return; }
+      if (e.target.id === "skipBanBtn") { skipBan(); return; }
       if (e.target.id === "clearSelBtn") { state.selectedHeroId = null; render(); return; }
       if (e.target.id === "pickBothBtn") { const ids = e.target.dataset.pair.split(",").map(Number); lockPair(ids[0], ids[1]); return; }
       if (e.target.id === "pairBtn") { state.pairFirst = state.selectedHeroId; state.selectedHeroId = null; render(); toast("Now tap the 2nd hero to check the pair"); return; }

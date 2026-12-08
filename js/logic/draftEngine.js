@@ -50,7 +50,7 @@ window.MLBB = window.MLBB || {};
 
   // All hero ids already banned or picked by anyone
   function usedHeroIds(draft) {
-    return draft.actions.map(function (a) { return a.heroId; });
+    return draft.actions.filter(function (a) { return !a.skipped; }).map(function (a) { return a.heroId; });
   }
 
   function isHeroAvailable(draft, heroId) {
@@ -71,11 +71,13 @@ window.MLBB = window.MLBB || {};
     return isHeroAvailable(draft, heroId);
   }
 
-  // Returns { bans: [heroId...], picks: [{heroId, lane}...] } for "blue" or "red"
+  // Returns { bans: [heroId...], picks: [{heroId, lane}...], skippedBans } for "blue" or "red"
+  // (skipped bans are not in "bans")
   function getTeam(draft, team) {
-    const result = { bans: [], picks: [] };
+    const result = { bans: [], picks: [], skippedBans: 0 };
     draft.actions.forEach(function (a) {
       if (a.team !== team) return;
+      if (a.skipped) { result.skippedBans++; return; }   // a ban the team didn't use
       if (a.type === "ban") result.bans.push(a.heroId);
       else result.picks.push({ heroId: a.heroId, lane: a.lane });
     });
@@ -116,6 +118,17 @@ window.MLBB = window.MLBB || {};
     return { ok: true, action: action };
   }
 
+  /* The team on turn does NOT ban (some teams leave a ban unused, or the
+     timer ran out). Only allowed on a ban step. Saved as a "skipped" ban.  */
+  function skipBan(draft) {
+    const step = currentStep(draft);
+    if (!step) return { ok: false, error: "The draft is already complete." };
+    if (step.type !== "ban") return { ok: false, error: "Only a ban can be skipped." };
+    const action = { team: step.team, type: "ban", heroId: null, skipped: true };
+    draft.actions.push(action);
+    return { ok: true, action: action };
+  }
+
   // Remove the last action. Returns the removed action (or null).
   function undo(draft) {
     return draft.actions.pop() || null;
@@ -144,6 +157,7 @@ window.MLBB = window.MLBB || {};
     openLanes: openLanes,
     chooseLane: chooseLane,
     applyAction: applyAction,
+    skipBan: skipBan,
     undo: undo,
     setLane: setLane
   };

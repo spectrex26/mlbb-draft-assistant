@@ -336,6 +336,8 @@
   /* ---------- Always-visible action bar (bottom of the screen) ---------- */
   function renderActionBar(container, info) {
     const h = info.hero;
+    // Some teams leave a ban unused (or the timer runs out): skip it
+    const skipBtn = '<button class="btn ab-skip" id="skipBanBtn" title="This team does not ban this time">⏭ Skip ban</button>';
     let html;
     if (info.draftDone && info.practice) {
       html = '<span class="ab-text">🧪 Practice draft — not saved, not used for learning.</span>' +
@@ -348,6 +350,7 @@
     } else if (!h) {
       html = '<span class="ab-text"><b class="c-' + info.stepTeam + '">' + TEAM[info.stepTeam] + " " + info.stepType.toUpperCase() +
         "</b> · tap a hero or a suggestion</span>";
+      if (info.stepType === "ban") html += skipBtn;
     } else {
       const btn = info.available
         ? '<button class="btn btn-primary btn-' + info.stepTeam + ' ab-lock" id="lockBtn" data-hero="' + h.id + '">' +
@@ -364,6 +367,7 @@
       html = ui.avatar(h, "sm") +
         '<span class="ab-text"><b>' + h.name + "</b> " + (info.result ? ui.scoreBadge(info.result) : "") +
         ' <a href="#selectedCard" class="ab-link">details</a></span>' + pairBtn + btn +
+        (info.stepType === "ban" ? skipBtn : "") +
         '<button class="ab-close" id="clearSelBtn" title="Clear selection">✕</button>';
     }
     container.innerHTML = '<div class="ab-inner">' + html + "</div>";

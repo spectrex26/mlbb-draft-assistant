@@ -912,3 +912,7 @@ body {
 
 /* Start screen: continue an unfinished draft from the last visit */
 .resume-btn { display: block; width: 100%; margin-top: 10px; justify-content: center; }
+
+/* Skipped ban */
+.ban-slot.skipped { display: flex; align-items: center; justify-content: center; color: var(--muted); font-weight: 700; border-style: dashed; }
+.ab-skip { white-space: nowrap; }
