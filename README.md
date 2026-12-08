@@ -90,6 +90,10 @@ matchups count more (`PHASE` in `rules.js`; parts are re-scaled to 100).
 - **👁 Enemy likely next**: predicted from the enemy's **bans** (teams ban what counters their plan: in pro games, teams that ban
   Khufra pick Fanny about 4× more often), their combos, open lanes and META. Ban suggestions show **🎯 Their likely picks** and
   **🛡 Counters your team**. A warning shows when the enemy bans one of your comfort heroes.
+- **👥 Pick 2 together** (when your team picks 2 heroes in a row on one timer): the best **pairs** with why they work
+  (one counters, one fits; both counter = how many enemies they cover; recorded pair or trio with a hero you already have;
+  damage mix; lanes) and **Pick both**. To check your own pair: tap a hero → **＋ Pair** → tap the 2nd hero → **PICK BOTH**.
+  The 2nd hero is scored as if the 1st is already picked.
 - **Pick order:** Liquipedia stores pro heroes by **lane** (EXP, Jungle, Mid, Gold, Roam), not by pick order, so pick timing is learned
   from matches saved in the app (each team's picks are saved in order; the mode gives the ban/pick sequence).
 
@@ -170,7 +174,8 @@ Supabase **SQL Editor**. Free projects pause after a week without visits; the da
 The website is a PWA (`manifest.webmanifest` + `sw.js`):
 - **Android / Chrome / Edge:** open the website and tap **⬇ Install app** at the top
   (or the browser menu → *Install app* / *Add to Home screen*).
-- **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**.
+- **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**. Apple doesn't allow an install pop-up, so on iPhone the
+  **⬇ Install app** button shows these steps (and says to open the page in Safari if it was opened in another app).
 
 It opens full-screen with its own icon, works without internet (last saved data), and updates itself
 whenever the website is updated. Icons are made by `tools\make-icons.ps1`.
@@ -219,7 +224,8 @@ To run the GitHub part right now: GitHub → *Actions* tab → *Auto-update data
 
 - **🎤 Voice search:** tap the microphone next to *Search hero…* and say a hero name. The hero is found and
   selected; you still press BAN / PICK yourself (`js/ui/voiceSearch.js`, uses the browser's own speech recognition —
-  Chrome, Edge, Android, iPhone Safari; the button is hidden where it isn't supported).
+  Chrome, Edge, Android, iPhone Safari; the button is hidden where it isn't supported). Short names that speech engines turn into
+  normal words ("Ling" → "link", "Chou" → "show") are matched by how they sound; filler words ("ban", "okay", "gold lane") are ignored.
 - **Rank bans:** in Rank mode both teams ban at the same time in the real game, so the enemy may ban the same
   hero as you. The app allows that (a team still can't ban one hero twice). Picks stay unique.
 

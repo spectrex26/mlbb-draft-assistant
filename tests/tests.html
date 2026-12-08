@@ -349,6 +349,17 @@
         heard("hayabusa", "Hayabusa");
         heard("pick Gusion", "Gusion");
         heard("Lancelot", "Lancelot");
+        heard("ling", "Ling");
+        heard("link", "Ling");
+        heard("ban Ling please", "Ling");
+        heard("chou", "Chou");
+        heard("show", "Chou");
+        heard("pick Chou", "Chou");
+        heard("lean", "Ling");
+        heard("okay", null);
+        heard("gold lane", null);
+        check("Every hero name is found when said exactly", MLBB.heroes.every(function (h) { const m = V.match(h.name); return m && m.heroId === h.id; }),
+          MLBB.heroes.filter(function (h) { const m = V.match(h.name); return !m || m.heroId !== h.id; }).map(function (h) { return h.name; }).join(", "));
         heard("ban", null);
         heard("hello there", null);
       });
@@ -384,6 +395,20 @@
         // Bans target the predicted pick
         const bans = REC.recommendBans(t, "blue");
         check("Ban suggestions include a 'likely enemy pick' part", bans.some(function (r) { return part(r, "predicted"); }));
+
+        // Double pick (tournament: after blue's 1st pick, red picks 2 in a row)
+        const dp = E.createDraft("tournament", {});
+        ["Masha", "Khufra", "Freya", "Atlas", "Hirara", "Marcel", "Paquito"].forEach(function (n) { E.applyAction(dp, id(n)); });
+        check("Double pick is detected (Red picks 2 in a row)", REC.isDoublePick(dp, "red") && !REC.isDoublePick(dp, "blue"));
+        const pairs = REC.recommendPairs(dp, "red", {}, null, 3);
+        check("3 best pairs, two different heroes in two different lanes", pairs.length === 3 && pairs.every(function (p) {
+          return p.a.heroId !== p.b.heroId && p.a.lane !== p.b.lane && E.isHeroAvailable(dp, p.a.heroId) && E.isHeroAvailable(dp, p.b.heroId);
+        }));
+        check("Every pair explains itself", pairs.every(function (p) { return p.lines.length >= 1; }), pairs.map(function (p) { return p.lines[0]; }).join(" | "));
+        const own = REC.scorePair(dp, "red", {}, id("Ling"), id("Gloo"));
+        check("Your own pair can be checked (Ling + Gloo)", own && own.total > 0 && own.b.lane !== "Jungle");
+        check("A pair whose 2nd hero has no lane left is refused",
+          REC.recommendPairs(dp, "red", {}, id("Ling"), 50).every(function (p) { return p.b.parts.find(function (x) { return x.key === "lane"; }).points > 0; }));
 
         // All-magic team: another magic hero is marked down
         const mg = draftWith(["Eudora", "Kagura", "Gloo"], []);

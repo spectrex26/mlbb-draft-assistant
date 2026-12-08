@@ -887,3 +887,25 @@ body {
   .sug-box .sug-row:nth-of-type(n+5) { display: none; }   /* phone: 3 rows per box */
   .phase-chip { order: 3; }
 }
+
+/* iPhone install steps */
+#iosInstallBody ol { line-height: 1.7; padding-left: 20px; margin: 0 0 12px; text-align: left; }
+#iosInstallBody p { margin: 0 0 8px; }
+.ios-share { display: inline-block; padding: 0 6px; border: 1px solid var(--gold); border-radius: 5px; color: var(--gold); }
+
+/* ---------- Double pick: pick 2 together ---------- */
+.pair-box { border: 1px solid var(--gold); border-radius: 10px; padding: 6px 8px; margin-bottom: 8px; background: rgba(240, 201, 106, .06); }
+.pair-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; border-top: 1px solid rgba(255,255,255,.06); }
+.pair-row.mine { background: rgba(240, 201, 106, .1); border-radius: 8px; }
+.pair-heroes { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.pair-hero { display: flex; flex-direction: column; align-items: center; min-width: 64px; cursor: pointer; text-align: center; }
+.pair-hero b { font-size: 12px; white-space: nowrap; }
+.pair-plus { color: var(--gold); font-weight: 700; }
+.pair-why { flex: 1; min-width: 0; gap: 1px; }
+.pair-why .sug-why { white-space: normal; }
+.pair-first { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; margin: 2px 0 4px; }
+@media (max-width: 700px) {
+  .pair-row { flex-wrap: wrap; }
+  .pair-why { flex-basis: 100%; order: 3; }
+  .pair-row .sug-side { margin-left: auto; flex-direction: row; }
+}

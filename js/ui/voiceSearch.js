@@ -28,7 +28,14 @@
     "hey abuser": "Hayabusa", "hayabuza": "Hayabusa", "lolly": "Lolita", "lolipop": "Lolita",
     "kagoura": "Kagura", "valley": "Valir", "valor": "Valir",
     "atlas": "Atlas", "hilda": "Hilda", "joy": "Joy", "ling": "Ling", "lin": "Ling",
-    "chow": "Chou", "chew": "Chou", "nana": "Nana", "mia": "Miya", "maya": "Miya",
+    // Short names are the hardest: speech engines turn them into normal words
+    "link": "Ling", "links": "Ling", "lyn": "Ling", "lynn": "Ling", "leng": "Ling", "lingo": "Ling", "lean": "Ling", "laying": "Ling",
+    "chow": "Chou", "chew": "Chou", "show": "Chou", "shoe": "Chou", "shows": "Chou", "chu": "Chou", "choo": "Chou",
+    "chou": "Chou", "chao": "Chou", "chop": "Chou", "zhou": "Chou",
+    "son": "Sun", "sunny": "Sun", "yen": "Yin", "yeen": "Yin", "jean": "Yin",
+    "bain": "Bane", "bein": "Bane", "joey": "Joy", "gourd": "Gord",
+    "veil": "Vale", "vail": "Vale", "kaya": "Kaja", "kaia": "Kaja", "eve": "Yve", "yves": "Yve",
+    "nana": "Nana", "mia": "Miya", "maya": "Miya",
     "zilong": "Zilong", "silong": "Zilong", "harith": "Harith", "harris": "Harith",
     "beatrice": "Beatrix", "nathalia": "Natalia", "kimmie": "Kimmy", "kimi": "Kimmy",
     "masha": "Masha", "marsha": "Masha", "grok": "Grock",
@@ -38,7 +45,8 @@
   };
 
   // Words people add around the name ("ban Fredrinn please")
-  const IGNORE = ["ban", "banned", "bans", "pick", "picked", "picks", "please", "hero", "the", "a", "i", "want", "take", "lock", "in", "and", "now", "for", "to"];
+  const IGNORE = ["ban", "banned", "bans", "pick", "picked", "picks", "please", "hero", "the", "a", "i", "want", "take", "lock", "in", "and", "now", "for", "to",
+    "okay", "ok", "yes", "no", "yeah", "good", "nice", "sorry", "wait", "next", "me", "my", "lane", "gold", "mid", "exp", "jungle", "roam", "go", "hey", "hi", "hello"];
 
   function key(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 
@@ -68,6 +76,15 @@
     return Math.min(s, 0.99);
   }
 
+  /* How a word SOUNDS, roughly: "ling" and "link" -> "lank"/"lang",
+     "chou" and "show" -> "ca". sh/ch/zh sound alike, c/k/q too, and all
+     vowels count as one sound. Used for short names the engine mishears. */
+  function soundKey(s) {
+    return key(s)
+      .replace(/sh|ch|zh/g, "C").replace(/ph/g, "f").replace(/ck|q|c/g, "k").replace(/z/g, "s")
+      .replace(/[wh]/g, "").replace(/[aeiouy]+/g, "a").replace(/(.)\1+/g, "$1").toLowerCase();
+  }
+
   let byKey = null;
   function heroKeys() {
     if (byKey) return byKey;
@@ -92,11 +109,23 @@
       for (let n = 1; n <= 3 && i + n <= words.length; n++) pieces.push(key(words.slice(i, i + n).join("")));
     }
     let best = null;
+    function consider(heroId, s) { if (!best || s > best.score) best = { heroId: heroId, score: s }; }
     pieces.forEach(function (p) {
       if (p.length < 2) return;
+      const ps = soundKey(p);
       Object.keys(keys).forEach(function (k) {
-        const s = similarity(p, k);
-        if (!best || s > best.score) best = { heroId: keys[k], score: s };
+        consider(keys[k], similarity(p, k));
+        // Sounds the same ("show" = Chou). Short names (4 letters or less) may
+        // also be one sound off ("lean" ~ Ling), longer ones must sound the same.
+        if (p.length >= 3) {
+          const ks = soundKey(k);
+          if (ps === ks) consider(keys[k], 0.9);
+          else if (k.length <= 4 && distance(ps, ks) <= 1) {
+            // ...but only with the same first consonant and 2+ consonants ("link" ~ Ling, not "hello" ~ Akai)
+            const pc = ps.replace(/a/g, ""), kc = ks.replace(/a/g, "");
+            if (pc.length >= 2 && kc.length >= 2 && pc[0] === kc[0]) consider(keys[k], 0.72);
+          }
+        }
       });
     });
     return best && best.score >= 0.7 ? best : null;

@@ -606,7 +606,145 @@ window.MLBB = window.MLBB || {};
     return scoreAll(buildContext(draft, enemy, true, options), draft);
   }
 
+  /* ================= DOUBLE PICK: two heroes together ================= */
+
+  // Is it `team`'s turn to pick 2 heroes in a row right now?
+  function isDoublePick(draft, team) {
+    const a = draft.sequence[draft.actions.length], b = draft.sequence[draft.actions.length + 1];
+    return !!(a && b && a.type === "pick" && b.type === "pick" && a.team === team && b.team === team);
+  }
+
+  // The draft as it would be after `team` picks heroId (the real draft is not changed)
+  function draftAfter(draft, heroId) {
+    const copy = JSON.parse(JSON.stringify(draft));
+    return E.applyAction(copy, heroId).ok ? copy : null;
+  }
+
+  /* Plain-language reasons why two heroes work as a pair:
+     counter + fit, both counter (coverage), recorded pair / trio with an ally,
+     rule-based synergy, damage mix and the lanes they fill.             */
+  function describePair(ra, rb, ctx) {
+    const PA = MLBB.proAnalysis;
+    const a = ra.hero, b = rb.hero;
+    const lines = [];
+    function frac(r, key) { const p = r.parts.find(function (x) { return x.key === key; }); return p ? p.points / p.max : 0; }
+    function covered(r) { const p = r.parts.find(function (x) { return x.key === "counter"; }); return (p && p.covered) || []; }
+    const fitOf = function (r) { return (frac(r, "composition") + frac(r, "synergy")) / 2; };
+
+    // Recorded trio with a hero already picked, then the recorded pair
+    if (PA && PA.hasData()) {
+      let trio = null;
+      ctx.allies.forEach(function (al) {
+        const s = PA.trio(al.hero.id, a.id, b.id);
+        if (s && s.rate >= 0.55 && (!trio || s.rate > trio.s.rate)) trio = { ally: al.hero, s: s };
+      });
+      if (trio) lines.push("+ Completes the trio " + trio.ally.name + " + " + a.name + " + " + b.name + " (won " + record(trio.s) + ")");
+      const pr = PA.pair(a.id, b.id);
+      if (pr && pr.rate >= 0.55) lines.push("+ " + a.name + " + " + b.name + " won " + record(pr) + " recorded games together");
+    }
+
+    // Who does what: counter the enemy vs fit the team
+    if (ctx.enemies.length) {
+      const ca = covered(ra), cb = covered(rb);
+      const union = ca.concat(cb.filter(function (n) { return ca.indexOf(n) === -1; }));
+      const aCounter = ca.length >= Math.max(1, cb.length) && frac(ra, "counter") >= frac(rb, "counter");
+      const counterHero = aCounter ? ra : rb, fitHero = aCounter ? rb : ra;
+      if (ca.length && cb.length && union.length > Math.max(ca.length, cb.length)) {
+        lines.push("+ Both counter: together they answer " + union.length + "/" + ctx.enemies.length + " enemy picks (" + union.join(", ") + ")");
+      } else if (covered(counterHero).length && fitOf(fitHero) >= 0.55) {
+        lines.push("+ " + counterHero.hero.name + " counters the enemy (" + covered(counterHero).join(", ") + "), " +
+          fitHero.hero.name + " fits your team");
+      } else if (union.length) {
+        lines.push("+ Counters " + union.length + "/" + ctx.enemies.length + " enemy picks: " + union.join(", "));
+      }
+    }
+
+    // Rule-based synergy between the two
+    const syn = pairSynergy(a, b);
+    if (syn.reasons.length) {
+      const top = syn.reasons.slice().sort(function (x, y) { return y.v - x.v; })[0];
+      if (top.v > 0) lines.push("+ " + top.text);
+    }
+
+    // Damage mix of the pair against what the team already has
+    const dmg = [a.damage, b.damage];
+    const team = ctx.allyAnalysis;
+    if (dmg.indexOf("Physical") !== -1 && dmg.indexOf("Magic") !== -1) lines.push("+ One physical + one magic damage — balanced");
+    else if (dmg[0] === dmg[1] && dmg[0] !== "Mixed") {
+      const other = dmg[0] === "Physical" ? team.damage.magic : team.damage.physical;
+      if (!other && team.count + 2 >= 3) lines.push("– Both " + dmg[0].toLowerCase() + " and the team has no " + (dmg[0] === "Physical" ? "magic" : "physical") + " damage");
+    }
+
+    lines.push("Fills " + ra.lane + " + " + rb.lane);
+    return lines;
+  }
+
+  /* Score one pair: hero A now, then hero B as it would score once A is
+     picked (so B's combo, synergy, lane and composition already include A).
+     Pair score = average of the two.                                    */
+  function scorePair(draft, team, options, aId, bId) {
+    const ctxA = buildContext(draft, team, false, options);
+    const ra = scoreHero(aId, ctxA);
+    const after = draftAfter(draft, aId);
+    if (!after || !E.isHeroAvailable(after, bId)) return null;
+    const ctxB = buildContext(after, team, false, options);
+    if (!ctxB.openLanes.length) return null;
+    const rb = scoreHero(bId, ctxB);
+    return makePair(ra, rb, ctxA);
+  }
+  function makePair(ra, rb, ctx) {
+    const total = Math.round((ra.total + rb.total) / 2);
+    return { a: ra, b: rb, total: total, color: colorFor(total), laneOk: rb.parts.find(function (p) { return p.key === "lane"; }).points > 0,
+      lines: describePair(ra, rb, ctx) };
+  }
+
+  /* Best pairs for a double pick.  firstId given = best partners for that
+     hero (every available hero is tried); otherwise the top heroes are
+     combined with each other.  Returns pairs, best first.              */
+  function recommendPairs(draft, team, options, firstId, limit) {
+    const ctx = buildContext(draft, team, false, options);
+    if (ctx.openLanes.length < 2) return [];
+    const base = scoreAll(ctx, draft).filter(function (r) { return r.parts.find(function (p) { return p.key === "lane"; }).points > 0; });
+    const firsts = firstId ? [firstId] : base.slice(0, 8).map(function (r) { return r.heroId; });
+    const out = [], seen = {};
+    firsts.forEach(function (aId) {
+      const ra = base.find(function (r) { return r.heroId === aId; }) || scoreHero(aId, ctx);
+      const after = draftAfter(draft, aId);
+      if (!after) return;
+      const ctxB = buildContext(after, team, false, options);
+      const partners = firstId ? scoreAll(ctxB, after)
+        : base.slice(0, 14).filter(function (r) { return r.heroId !== aId; }).map(function (r) { return scoreHero(r.heroId, ctxB); });
+      partners.forEach(function (rb) {
+        const k = Math.min(aId, rb.heroId) + "-" + Math.max(aId, rb.heroId);
+        if (seen[k]) return;
+        const p = makePairLite(ra, rb);
+        if (!p) return;
+        seen[k] = true;
+        out.push(p);
+      });
+    });
+    out.sort(function (x, y) { return y.total - x.total; });
+    // Variety: one hero may be in at most 2 of the suggested pairs (not in partner mode)
+    const used = {}, picked = [];
+    out.forEach(function (p) {
+      if (picked.length >= (limit || 3)) return;
+      if (!firstId && ((used[p.a.heroId] || 0) >= 2 || (used[p.b.heroId] || 0) >= 2)) return;
+      used[p.a.heroId] = (used[p.a.heroId] || 0) + 1;
+      used[p.b.heroId] = (used[p.b.heroId] || 0) + 1;
+      picked.push(p);
+    });
+    return picked.map(function (p) { return makePair(p.a, p.b, ctx); });
+  }
+  // Cheap version for ranking (reasons are added only to the pairs shown)
+  function makePairLite(ra, rb) {
+    if (rb.parts.find(function (p) { return p.key === "lane"; }).points <= 0) return null;
+    return { a: ra, b: rb, total: (ra.total + rb.total) / 2 };
+  }
+
   MLBB.recommender = {
+    isDoublePick: isDoublePick,
+    scorePair: scorePair,
+    recommendPairs: recommendPairs,
     buildContext: buildContext,
     scoreHero: scoreHero,
     recommendPicks: recommendPicks,

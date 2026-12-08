@@ -179,9 +179,45 @@
 
     container.innerHTML =
       '<div class="sug-head"><h3>' + title + "</h3>" + phaseChip(results[0], info.kind) + adviseSelect + "</div>" +
+      pairBox(info, canLock) +
       '<div class="sb-label">⭐ BEST NOW</div><div class="sug-grid">' + cards + "</div>" +
       (boxes ? '<div class="sug-boxes">' + boxes + "</div>" : "") +
       enemyStrip(info);
+  }
+
+  /* 👥 DOUBLE PICK box: the team picks 2 heroes in a row (one shared timer),
+     so pairs are suggested together, with why they work, and "Pick both".
+     The player can also choose a first hero (＋ Pair) and check their own pair. */
+  function pairBox(info, canLock) {
+    const P = info.pairs;
+    if (!P) return "";
+    function pairRow(p, mine) {
+      const lines = p.lines.slice(0, mine ? 4 : 2).map(function (t) {
+        const bad = t.indexOf("– ") === 0;
+        return '<span class="sug-why' + (bad ? " bad" : "") + '">' + ui.escapeHtml(stripSign(t)) + "</span>";
+      }).join("");
+      return '<div class="pair-row' + (mine ? " mine" : "") + '">' +
+        '<div class="pair-heroes">' + [p.a, p.b].map(function (r) {
+          return '<span class="pair-hero" data-hero="' + r.heroId + '">' + ui.avatar(r.hero, "sm") +
+            "<b>" + r.hero.name + '</b><span class="muted small">' + r.lane + " · " + r.total + "</span></span>";
+        }).join('<span class="pair-plus">+</span>') + "</div>" +
+        '<div class="sug-text pair-why">' + lines + "</div>" +
+        '<div class="sug-side">' + ui.scoreBadge(p) +
+          (canLock ? '<button class="sug-lock btn-' + info.stepTeam + '" data-lock-pair="' + p.a.heroId + "," + p.b.heroId + '">Pick both</button>' : "") +
+        "</div></div>";
+    }
+    let html = '<div class="pair-box"><div class="sb-head"><b>👥 PICK 2 TOGETHER</b>' +
+      '<span class="small muted">You pick 2 heroes on one timer — choose them as a pair. Tap a hero, then <b>＋ Pair</b> to check your own pair.</span></div>';
+    if (P.first) {
+      html += '<div class="pair-first">Your 1st hero: ' + ui.avatar(P.first, "sm") + "<b>" + P.first.name + "</b>" +
+        ' <button class="star-clear" data-unpair title="Choose another first hero">✕</button>' +
+        (P.mine || P.mineError ? "" : ' <span class="small muted">— now tap your 2nd hero</span>') + "</div>";
+      if (P.mine) html += '<div class="sb-label">YOUR PAIR</div>' + pairRow(P.mine, true);
+      if (P.mineError) html += '<p class="small sug-why bad">' + ui.escapeHtml(P.mineError) + "</p>";
+      if (P.partners.length) html += '<div class="sb-label">BEST PARTNERS FOR ' + P.first.name.toUpperCase() + "</div>" + P.partners.map(function (p) { return pairRow(p); }).join("");
+    }
+    if (P.best.length && !P.first) html += '<div class="sb-label">BEST PAIRS</div>' + P.best.map(function (p) { return pairRow(p); }).join("");
+    return html + "</div>";
   }
 
   function part(r, key) { return r.parts.find(function (p) { return p.key === key; }); }
@@ -317,9 +353,17 @@
         ? '<button class="btn btn-primary btn-' + info.stepTeam + ' ab-lock" id="lockBtn" data-hero="' + h.id + '">' +
           (info.stepType === "ban" ? "BAN " : "PICK ") + h.name.toUpperCase() + "</button>"
         : '<button class="btn" disabled>Already used</button>';
+      // Double pick: pin this hero as the first of a pair, or pick both at once
+      let pairBtn = "";
+      if (info.pairFirst && info.available && info.pairFirst !== h.id) {
+        pairBtn = '<button class="btn btn-primary btn-' + info.stepTeam + '" id="pickBothBtn" data-pair="' + info.pairFirst + "," + h.id + '" title="Pick ' +
+          MLBB.heroById[info.pairFirst].name + " and " + h.name + '">PICK BOTH</button>';
+      } else if (info.pairable && !info.pairFirst) {
+        pairBtn = '<button class="btn" id="pairBtn" title="Choose a 2nd hero and check the pair">＋ Pair</button>';
+      }
       html = ui.avatar(h, "sm") +
         '<span class="ab-text"><b>' + h.name + "</b> " + (info.result ? ui.scoreBadge(info.result) : "") +
-        ' <a href="#selectedCard" class="ab-link">details</a></span>' + btn +
+        ' <a href="#selectedCard" class="ab-link">details</a></span>' + pairBtn + btn +
         '<button class="ab-close" id="clearSelBtn" title="Clear selection">✕</button>';
     }
     container.innerHTML = '<div class="ab-inner">' + html + "</div>";

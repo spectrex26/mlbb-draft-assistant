@@ -31,7 +31,8 @@
     started: false,       // false = start screens, true = drafting
     setupStep: 1,         // start screens: 1 = Solo or Team, 2 = game mode (+ tier / rules)
     use: "solo",          // "solo" (public data) or "team" (team training data)
-    showDone: false       // pop-up after the draft: false | "ask" (real match?) | "save" (who won?)
+    showDone: false,      // pop-up after the draft: false | "ask" (real match?) | "save" (who won?)
+    pairFirst: null       // double pick: the first hero of the player's own pair (tap "＋ Pair")
   };
 
   // Restore the last draft after a page refresh
@@ -98,6 +99,7 @@
   function newDraft() {
     state.draft = E.createDraft(state.mode, state.options);
     state.selectedHeroId = null;
+    state.pairFirst = null;
     state.showDone = false;
     save();
     render();
@@ -128,21 +130,26 @@
   // Ban or pick a hero for the team whose turn it is
   function lockIn(heroId) {
     const result = E.applyAction(state.draft, heroId);
-    if (!result.ok) { toast(result.error, true); return; }
+    if (!result.ok) { toast(result.error, true); return false; }
     const h = MLBB.heroById[heroId];
     toast(result.action.team.toUpperCase() + (result.action.type === "ban" ? " banned " : " picked ") + h.name +
       (result.action.lane ? " → " + result.action.lane : ""));
     state.selectedHeroId = null;
+    if (state.pairFirst === heroId || !E.isHeroAvailable(state.draft, state.pairFirst)) state.pairFirst = null;
     // Last ban/pick done: ask clearly whether to save the result (new users may miss the tab)
     if (E.isComplete(state.draft)) state.showDone = "ask";
     save();
     render();
+    return true;
   }
+  // Double pick: both heroes of a pair, one after the other
+  function lockPair(a, b) { if (lockIn(a)) lockIn(b); }
 
   function undo() {
     const removed = E.undo(state.draft);
     if (!removed) { toast("Nothing to undo.", true); return; }
     state.showDone = false;
+    state.pairFirst = null;
     toast("Undid " + removed.type + " of " + MLBB.heroById[removed.heroId].name);
     save();
     render();
@@ -179,7 +186,26 @@
 
     MLBB.heroGrid.renderGrid($("heroGrid"), draft, state.filters, state.selectedHeroId, scoreMap, state.sortBy);
 
+    // DOUBLE PICK (the team picks 2 heroes in a row, sharing one timer):
+    // best pairs, best partners for the player's first hero, and the player's own pair
+    let pairs = null;
+    const double = target.kind === "pick" && REC.isDoublePick(draft, target.team);
+    if (!double) state.pairFirst = null;
+    if (double) {
+      const opts = { advise: state.advise };
+      pairs = { best: REC.recommendPairs(draft, target.team, opts, null, 3), first: null, partners: [], mine: null };
+      if (state.pairFirst && E.isHeroAvailable(draft, state.pairFirst)) {
+        pairs.first = MLBB.heroById[state.pairFirst];
+        pairs.partners = REC.recommendPairs(draft, target.team, opts, state.pairFirst, 2);
+        if (state.selectedHeroId && state.selectedHeroId !== state.pairFirst && E.isHeroAvailable(draft, state.selectedHeroId)) {
+          pairs.mine = REC.scorePair(draft, target.team, opts, state.pairFirst, state.selectedHeroId);
+          if (!pairs.mine) pairs.mineError = MLBB.heroById[state.selectedHeroId].name + " can't play a lane left after " + pairs.first.name;
+        }
+      }
+    }
+
     MLBB.insights.renderRecommendations($("recommendCard"), {
+      pairs: pairs,
       draft: draft, team: target.team, kind: target.kind, results: results,
       adviseSetting: state.advise,
       stepTeam: step ? step.team : null, stepType: step ? step.type : null
@@ -224,7 +250,9 @@
       draftDone: !step,
       practice: !!draft.practice,
       stepTeam: step ? step.team : null,
-      stepType: step ? step.type : null
+      stepType: step ? step.type : null,
+      pairable: double && step && step.team === target.team && selected && state.pairFirst !== selected.id && E.isHeroAvailable(draft, selected.id),
+      pairFirst: double ? state.pairFirst : null
     });
     MLBB.insights.renderDoneDialog($("doneDialog"), !step && !draft.practice ? state.showDone : false, MLBB.team.current());
 
@@ -358,6 +386,13 @@
     // Recommendations: click = select; advise selector
     // Suggestions: the small Ban/Pick button locks in at once; tapping the card selects it
     $("recommendCard").addEventListener("click", function (e) {
+      // Double pick: lock both heroes of a pair, or clear the player's first hero
+      const both = e.target.closest("[data-lock-pair]");
+      if (both) { const ids = both.dataset.lockPair.split(",").map(Number); lockPair(ids[0], ids[1]); return; }
+      const unpair = e.target.closest("[data-unpair]");
+      if (unpair) { state.pairFirst = null; render(); return; }
+      const pairWith = e.target.closest("[data-pair-first]");
+      if (pairWith) { state.pairFirst = Number(pairWith.dataset.pairFirst); state.selectedHeroId = null; render(); return; }
       const quick = e.target.closest("[data-lock]");
       if (quick) { lockIn(Number(quick.dataset.lock)); return; }
       const item = e.target.closest("[data-hero]");
@@ -374,6 +409,8 @@
     $("actionBar").addEventListener("click", function (e) {
       if (e.target.id === "lockBtn") { lockIn(Number(e.target.dataset.hero)); return; }
       if (e.target.id === "clearSelBtn") { state.selectedHeroId = null; render(); return; }
+      if (e.target.id === "pickBothBtn") { const ids = e.target.dataset.pair.split(",").map(Number); lockPair(ids[0], ids[1]); return; }
+      if (e.target.id === "pairBtn") { state.pairFirst = state.selectedHeroId; state.selectedHeroId = null; render(); toast("Now tap the 2nd hero to check the pair"); return; }
       if (e.target.id === "openSaveBtn") { openSaveForm(); return; }
       if (e.target.id === "newDraftBtn") {
         if (!state.draft.practice && !confirm("Start a new draft? This draft's result has not been saved.")) return;
@@ -668,7 +705,29 @@
       installEvent = e;
       $("installBtn").hidden = false;
     });
+    // iPhone / iPad: Apple doesn't let websites show an install pop-up, so the
+    // button opens short steps instead (Share → Add to Home Screen).
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const installed = window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (isIOS && !installed) $("installBtn").hidden = false;
+    $("iosInstall").addEventListener("click", function (e) {
+      if (e.target === $("iosInstall") || e.target.closest("[data-close]")) $("iosInstall").hidden = true;
+    });
+
     $("installBtn").addEventListener("click", function () {
+      if (isIOS && !installEvent) {
+        const safari = !/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV|Line\//.test(ua);
+        $("iosInstallBody").innerHTML = safari
+          ? "<ol><li>Tap the <b>Share</b> button <span class=\"ios-share\">⬆︎</span> (bottom of the screen, or top on iPad).</li>" +
+            "<li>Scroll down and tap <b>Add to Home Screen</b> ➕.</li>" +
+            "<li>Tap <b>Add</b>. The app icon appears on your home screen.</li></ol>"
+          : "<p>On iPhone, apps can only be added from <b>Safari</b>.</p><ol><li>Copy this page's link.</li>" +
+            "<li>Open it in <b>Safari</b>.</li><li>Tap <b>Share</b> ⬆︎ → <b>Add to Home Screen</b> → <b>Add</b>.</li></ol>";
+        $("iosInstall").hidden = false;
+        return;
+      }
       if (!installEvent) return;
       installEvent.prompt();
       installEvent.userChoice.then(function (choice) {
