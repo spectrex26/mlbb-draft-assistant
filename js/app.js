@@ -31,6 +31,7 @@
     started: false,       // false = start screens, true = drafting
     setupStep: 1,         // start screens: 1 = Solo or Team, 2 = game mode (+ tier / rules)
     use: "solo",          // "solo" (public data) or "team" (team training data)
+    resume: null,         // unfinished draft from the last visit: { mode, step, of }
     showDone: false,      // pop-up after the draft: false | "ask" (real match?) | "save" (who won?)
     pairFirst: null       // double pick: the first hero of the player's own pair (tap "＋ Pair")
   };
@@ -44,12 +45,16 @@
         state.options = Object.assign(state.options, saved.options);
         state.advise = saved.advise || "auto";
         state.draft = saved.draft;
-        // Older saves have no "started": treat a draft with moves as started
-        state.started = saved.started !== undefined ? !!saved.started : saved.draft.actions.length > 0;
+        // Every visit opens on the first screen (Solo / Team). An unfinished
+        // draft is kept and can be continued with "Continue last draft".
+        state.started = false;
+        state.setupStep = 1;
         // Rebuild the sequence in case draftModes.js was changed
         state.draft.sequence = MLBB.draftModes.buildSequence(state.mode, state.options);
         state.draft.actions = state.draft.actions.slice(0, state.draft.sequence.length)
           .filter(function (a) { return MLBB.heroById[a.heroId]; });
+        state.resume = state.draft.actions.length > 0 && !E.isComplete(state.draft)
+          ? { mode: state.mode, options: JSON.parse(JSON.stringify(state.options)), step: state.draft.actions.length + 1, of: state.draft.sequence.length } : null;
         return;
       }
     } catch (e) { /* ignore broken save */ }
@@ -165,7 +170,7 @@
     if (!state.started) {
       MLBB.insights.renderDoneDialog($("doneDialog"), false);
       MLBB.draftBoard.renderSetup($("setupScreen"), state.mode, state.options,
-        { step: state.setupStep, use: state.use, team: MLBB.team.saved() });
+        { step: state.setupStep, use: state.use, team: MLBB.team.saved(), resume: state.resume });
       return;
     }
     $("modeLabel").textContent = MLBB.draftBoard.modeLabel(state.mode, state.options);
@@ -284,6 +289,16 @@
       if (e.target.id === "setupRemoveTeam") { removeTeam(false); return; }
       if (e.target.id === "setupCreateTeam") { createTeam($("setupTeamName").value, false); return; }
       if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false); return; }
+      if (e.target.id === "resumeDraftBtn") {
+        state.mode = state.resume.mode;     // in case another mode / tier was tapped on step 2
+        state.options = state.resume.options;
+        state.started = true;
+        state.resume = null;
+        save();
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
       if (e.target.id === "setupNextBtn") {
         if (state.use === "team") {
           if (!MLBB.team.saved()) { toast("Create or join a team first.", true); return; }
@@ -306,6 +321,7 @@
       if (tierBtn) { state.options.tier = tierBtn.dataset.tier; render(); return; }
       if (e.target.id === "startDraftBtn") {
         state.started = true;
+        state.resume = null;
         state.tab = "history";
         newDraft();
         window.scrollTo(0, 0);

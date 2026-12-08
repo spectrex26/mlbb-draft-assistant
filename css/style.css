@@ -909,3 +909,6 @@ body {
   .pair-why { flex-basis: 100%; order: 3; }
   .pair-row .sug-side { margin-left: auto; flex-direction: row; }
 }
+
+/* Start screen: continue an unfinished draft from the last visit */
+.resume-btn { display: block; width: 100%; margin-top: 10px; justify-content: center; }

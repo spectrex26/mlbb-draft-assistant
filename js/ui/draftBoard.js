@@ -133,6 +133,10 @@
         "</div>" +
         teamPart +
         '<button class="btn btn-primary start-btn" id="setupNextBtn">NEXT ▶</button>' +
+        (setup.resume
+          ? '<button class="btn resume-btn" id="resumeDraftBtn">↩ Continue last draft <span class="small muted">(' +
+              MODE_INFO[setup.resume.mode].title + ", step " + setup.resume.step + " of " + setup.resume.of + ")</span></button>"
+          : "") +
       "</div>";
   }
 

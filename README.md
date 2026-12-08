@@ -144,6 +144,8 @@ powershell -ExecutionPolicy Bypass -File tools\fetch-patches.ps1
 
 ## Learning from matches
 
+Every visit opens on the **How are you playing?** screen (Solo / Team). An unfinished draft is kept: tap **↩ Continue last draft** to go back to it.
+
 After a draft is complete, a pop-up asks if it is a real match. Tap **Yes — save the result now**
 (or later with **📝 Save result** at the bottom), then tap **Blue team won** or **Red team won**. That's all:
 there is no match list to manage, the system keeps the data. The app learns hero win rates, which allies win together and which
