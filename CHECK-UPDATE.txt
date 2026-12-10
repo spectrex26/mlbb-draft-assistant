@@ -1,0 +1,54 @@
+MLBB DRAFT ASSISTANT - NOTA UPDATE HARIAN
+=========================================
+
+App (link github.io) tetap jalan walaupun PC off.
+PC cuma kutip data match pro baru setiap hari pukul 3:30 pagi.
+Kalau PC off masa tu, dia jalan sendiri bila PC on, login, dan ada internet.
+
+
+1) NAK CHECK UPDATE JALAN KE TAK  (cara paling senang)
+------------------------------------------------------
+Dalam folder project ni, double-click:  CHECK-UPDATE.bat
+
+Dia tunjuk:
+  Last run : bila last jalan
+  Result   : OK = berjaya
+  Log      : baris bawah patut ada tarikh hari ni dengan
+             "No new data today. Done."  atau  "Uploaded new data"
+  Ayat bermula "STOPPED" = ada masalah.
+
+Nak jalankan update SEKARANG (tak tunggu esok):
+  double-click  RUN-UPDATE-NOW.bat   (tunggu 1-2 minit)
+
+
+2) CARA COPY-PASTE  (buka PowerShell, paste, tekan Enter)
+---------------------------------------------------------
+Status task:
+
+Get-ScheduledTask "MLBB Draft Assistant - daily data update" | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime
+
+  LastTaskResult: 0 = berjaya, 267011 = belum pernah jalan
+
+15 baris terakhir log (ikut folder mana pun project tu):
+
+$d=(Get-ScheduledTask "MLBB Draft Assistant - daily data update").Actions[0].WorkingDirectory; Get-Content "$d\tools\output\auto-update.log" -Tail 15
+
+Jalankan update sekarang:
+
+Start-ScheduledTask "MLBB Draft Assistant - daily data update"
+
+
+3) NAK PINDAH FOLDER PROJECT KE TEMPAT LAIN
+--------------------------------------------
+  a) Tutup Notepad / apa-apa yang buka file dalam folder ni.
+  b) Cut (Ctrl+X) seluruh folder MLBB-Draft-Assistant, Paste (Ctrl+V) di tempat baru.
+     Elakkan letak dalam OneDrive.
+  c) Buka folder di tempat baru, double-click CHECK-UPDATE.bat.
+     Dia akan cakap task masih guna folder LAMA -> tekan Y, Enter.
+  Siap. Tak perlu download semula.
+
+
+4) GITHUB
+---------
+Setiap upload automatik ditulis "Daily data update from <NAMA KOMPUTER>".
+Senarai: https://github.com/spectrex26/mlbb-draft-assistant/commits/main

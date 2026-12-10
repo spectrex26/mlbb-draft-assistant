@@ -216,6 +216,7 @@ irm https://raw.githubusercontent.com/spectrex26/mlbb-draft-assistant/main/tools
 ```
 It installs Git if needed, downloads the project to `C:\Users\<you>\MLBB-Draft-Assistant`, installs the daily task and
 runs the update once. To use another folder, add `-Folder "D:\Games\MLBB-Draft-Assistant"` at the end of the command.
+To check that the daily update works, double-click `CHECK-UPDATE.bat` (notes in `CHECK-UPDATE.txt`).
 To stop the daily task on a computer:
 `powershell -ExecutionPolicy Bypass -File tools\install-daily-task.ps1 -Remove`
 

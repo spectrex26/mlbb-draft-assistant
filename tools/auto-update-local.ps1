@@ -1,5 +1,5 @@
 # =====================================================================
-#  DAILY DATA UPDATE ON THIS LAPTOP  (tools/auto-update-local.ps1)
+#  DAILY DATA UPDATE ON THIS COMPUTER  (tools/auto-update-local.ps1)
 # ---------------------------------------------------------------------
 #  Windows Task Scheduler runs this once a day (see install-daily-task.ps1).
 #  It collects patches + pro matches from Liquipedia (which blocks GitHub's
@@ -42,7 +42,7 @@ $git = (Get-Command git -ErrorAction SilentlyContinue).Source
 if (-not $git) { $git = "C:\Program Files\Git\cmd\git.exe" }
 if (-not (Test-Path $git)) { Write-Log "STOPPED: git not found"; exit 1 }
 
-Write-Log "===== Daily update ====="
+Write-Log ("===== Daily update on " + $env:COMPUTERNAME + " =====")
 # Get GitHub's latest (e.g. portraits added there); --autostash keeps any of your unfinished edits safe
 & $git pull --quiet --rebase --autostash 2>&1 | ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
 
@@ -61,7 +61,7 @@ if ($LASTEXITCODE -eq 0) {
   Write-Log "No new data today. Done."
   exit 0
 }
-& $git commit -q -m "Daily data update from laptop: patches and pro matches" -- $dataFiles 2>&1 |
+& $git commit -q -m ("Daily data update from " + $env:COMPUTERNAME + ": patches and pro matches") -- $dataFiles 2>&1 |
   ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
 if ($LASTEXITCODE -ne 0) { Write-Log "STOPPED: could not save the commit (nothing uploaded)"; exit 1 }
 & $git push --quiet 2>&1 | ForEach-Object { Add-Content -Path $Log -Value ("      " + $_) }
