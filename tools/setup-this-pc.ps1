@@ -12,14 +12,21 @@
 #  What it does (safe to run again any time):
 #    1. installs Git if it is missing (free, from Microsoft's winget)
 #    2. downloads the project into  C:\Users\<you>\MLBB-Draft-Assistant
+#       (another folder: add  -Folder "D:\Games\MLBB-Draft-Assistant"  at the end of the command)
 #    3. asks you to sign in to GitHub ONCE in the browser (so it may upload)
 #    4. installs the daily task (03:30, or as soon as the PC is on)
 #    5. runs the update once now so you can see it works
 #  Keep this file plain ASCII (Windows PowerShell 5.1).
 # =====================================================================
 
+param([string]$Folder = (Join-Path $env:USERPROFILE "MLBB-Draft-Assistant"))   # default: outside OneDrive on purpose
+
 $Repo   = "https://github.com/spectrex26/mlbb-draft-assistant.git"
-$Folder = Join-Path $env:USERPROFILE "MLBB-Draft-Assistant"   # outside OneDrive on purpose
+$Folder = [System.IO.Path]::GetFullPath($Folder)
+if ($Folder -match "OneDrive") {
+  Write-Host "Note: $Folder is inside OneDrive. That works, but OneDrive syncing can lock files during the update." -ForegroundColor Yellow
+}
+New-Item -ItemType Directory -Force (Split-Path $Folder -Parent) | Out-Null
 
 function Say([string]$t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 

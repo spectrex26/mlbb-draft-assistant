@@ -215,7 +215,8 @@ On the other Windows PC, open **PowerShell** and paste this one line, then sign 
 irm https://raw.githubusercontent.com/spectrex26/mlbb-draft-assistant/main/tools/setup-this-pc.ps1 -OutFile "$env:TEMP\mlbb-setup.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\mlbb-setup.ps1"
 ```
 It installs Git if needed, downloads the project to `C:\Users\<you>\MLBB-Draft-Assistant`, installs the daily task and
-runs the update once. To stop the daily task on a computer:
+runs the update once. To use another folder, add `-Folder "D:\Games\MLBB-Draft-Assistant"` at the end of the command.
+To stop the daily task on a computer:
 `powershell -ExecutionPolicy Bypass -File tools\install-daily-task.ps1 -Remove`
 
 To run the GitHub part right now: GitHub → *Actions* tab → *Auto-update data and publish* → *Run workflow*.
