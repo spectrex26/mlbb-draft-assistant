@@ -1,7 +1,7 @@
 ﻿/* =====================================================================
    PATCH HISTORY  (js/data/patches.js) - GENERATED FILE.
    Re-create with tools\fetch-patches.ps1
-   Source: Liquipedia (CC-BY-SA 3.0). Newest patch: 2026-11-11
+   Source: Liquipedia (CC-BY-SA 3.0). Newest patch: 2026-12-02
    changes: { heroId: "buff" | "nerf" | "adjust" | "revamp" }
 
    You can also add a patch by hand (copy a line, newest at the bottom).
@@ -25,5 +25,6 @@ MLBB.patches = [
     { name: "2.1.95a", release: "2026-08-26", changes: {"10":"nerf","52":"nerf","55":"adjust","130":"adjust"} },
     { name: "2.2.16", release: "2026-09-16", changes: {"86":"revamp","22":"revamp","11":"adjust","8":"adjust","3":"adjust","81":"adjust","98":"adjust","109":"adjust","132":"adjust","68":"adjust","65":"adjust","58":"adjust","28":"buff","88":"nerf","91":"nerf","51":"nerf","122":"nerf","5":"buff","66":"buff","34":"buff","69":"buff","99":"nerf","67":"buff"} },
     { name: "2.2.16a", release: "2026-10-14", changes: {"11":"nerf","133":"nerf","37":"nerf","103":"nerf","68":"buff"} },
-    { name: "2.2.23", release: "2026-11-11", changes: {"102":"revamp","3":"buff","10":"nerf","43":"buff","45":"nerf","66":"adjust","67":"buff","70":"adjust","81":"adjust","82":"buff","86":"nerf","88":"buff","114":"adjust","121":"buff"} }
+    { name: "2.2.23", release: "2026-11-11", changes: {"102":"revamp","3":"buff","10":"nerf","43":"buff","45":"nerf","66":"adjust","67":"buff","70":"adjust","81":"adjust","82":"buff","86":"nerf","88":"buff","114":"adjust","121":"buff"} },
+    { name: "2.2.23a", release: "2026-12-02", changes: {"41":"buff","43":"buff","63":"buff","70":"adjust","87":"buff","102":"adjust"} }
 ];
