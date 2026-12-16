@@ -205,7 +205,9 @@ window.MLBB = window.MLBB || {};
     hero(130, "Obsidia",        ["Marksman"],             ["Gold"],                 ["Teamfight", "Pickoff"],    "Physical", "Late",  ["Damage", "Finisher"],           [0, 0, 0, 2, 2, 0, 0, 1, 2], [], true),
     hero(131, "Sora",           ["Fighter", "Assassin"],  ["EXP", "Jungle"],        ["Teamfight", "Pickoff"],    "Physical", "Mid",   ["Chase", "Crowd Control"],       [2, 2, 1, 3, 2, 2, 0, 1, 1], [], true),
     hero(132, "Marcel",         ["Support"],              ["Roam"],                 ["Teamfight"],               "Physical", "Mid",   ["Crowd Control", "Guard"],       [3, 2, 1, 2, 0, 2, 2, 0, 0], [], true),
-    hero(133, "Hirara",         ["Assassin"],             ["Jungle"],               ["Pickoff"],                 "Physical", "Mid",   ["Burst", "Crowd Control"],       [1, 0, 0, 3, 3, 1, 0, 0, 0], [], true)
+    hero(133, "Hirara",         ["Assassin"],             ["Jungle"],               ["Pickoff"],                 "Physical", "Mid",   ["Burst", "Crowd Control"],       [1, 0, 0, 3, 3, 1, 0, 0, 0], [], true),
+    // ---- Added automatically from the official hero list (ratings are estimates) ----
+    hero(134, "Dori", ["Mage"], ["Mid"], ["Teamfight"], "Magic", "Mid", ["Poke", "Control"], [2, 1, 0, 1, 3, 1, 0, 3, 1], [], true)
   ];
 
   // Quick lookup: MLBB.heroById[5] -> Alpha
