@@ -82,6 +82,13 @@ foreach ($g in $raw) {
     $g.date, $g.region, ($t1 -join ","), ($t2 -join ","), ($b1 -join ","), ($b2 -join ","), $g.winner, $side, $len))
 }
 
+# Name of the international event actually used, e.g. "M8" or "MSC 2026"
+# (so the label follows the data instead of being typed by hand)
+$intlNames = @($raw | Where-Object { $_.region -eq "INTL" -and $_.tournament } | ForEach-Object { $_.tournament } | Sort-Object -Unique | ForEach-Object {
+  ($_ -replace ' World Championship$', '') -replace '/', ' '
+})
+$intlLabel = if ($intlNames.Count) { $intlNames -join " / " } else { "International" }
+
 # ---------- 4. Write js/data/proMatches.js ----------
 # Use the newest game date (not today) so the file only changes when the data changes
 $today = ($raw | Where-Object { $_.date } | ForEach-Object { $_.date } | Sort-Object | Select-Object -Last 1)
@@ -100,7 +107,7 @@ window.MLBB = window.MLBB || {};
 MLBB.proData = {
   source: "Liquipedia (CC-BY-SA 3.0)",
   collected: "$today",
-  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC T\u00fcrkiye", INTL: "M7 / MSC" },
+  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC T\u00fcrkiye", INTL: "$intlLabel" },
   games: [
 "@
 $body = ($lines | ForEach-Object { "    " + $_ }) -join ",`n"
