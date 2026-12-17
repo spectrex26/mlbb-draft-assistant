@@ -116,7 +116,7 @@
         (stats.window ? stats.window.count + " patches (" + stats.window.fromPatch + " → " + stats.window.toPatch + ")" : "patches") +
         "</b>" + (stats.teamOnly
           ? ": <b>🔒 your team's matches only</b> (pro player data is turned off for this team)"
-          : ", all regions combined: " + stats.proGames + " pro games (latest MPL season of ID, PH, MY, SG, KH, MENA, MTC Türkiye + the 2 latest international events)") +
+          : ", all regions combined: " + stats.proGames + " pro games (latest MPL season of ID, PH, MY, SG, KH, MENA, MTC Türkiye + the latest international event: " + ui.escapeHtml((MLBB.proData && MLBB.proData.regions && MLBB.proData.regions.INTL) || "?") + ")") +
         (stats.team
           ? " + <b>" + stats.teamGames + " training matches of 👥 " + ui.escapeHtml(stats.team.name) + "</b> (Team Mode: public matches not used)"
           : (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : " + logged matches (none yet)")) +

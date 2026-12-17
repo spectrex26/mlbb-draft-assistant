@@ -28,9 +28,9 @@ $Leagues = @(
   @{ Region = "MENA"; Prefix = "MPL/MENA/Season " },
   @{ Region = "TR";   Prefix = "MTC Turkiye Championship/Season " }
 )
-# International: the newest events (M-Series World Championship and MSC
-# together, ordered by start date) that already have games.
-$InternationalEvents = 2
+# International: only the newest event (M-Series World Championship or MSC,
+# ordered by start date) that already has games.
+$InternationalEvents = 1
 # Safety: fewer games than this means something went wrong -> don't save
 $MinGames = 300
 

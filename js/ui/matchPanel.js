@@ -21,7 +21,7 @@
       "<tr><td>Power spike</td><td>" + W.powerSpike + "</td><td>70% for matching the team's early/mid/late timing + 30% for spiking earlier than the enemy.</td></tr>" +
       "<tr><td>Strategy</td><td>" + W.strategy + "</td><td>Triangle: <b>Teamfight beats Splitpush, Pickoff beats Teamfight, Splitpush beats Pickoff</b>. Full points if the hero's main style counters the enemy's main style, 70% via a secondary style, 50% neutral, 10% if countered.</td></tr>" +
       "<tr><td>META</td><td>" + W.meta + "</td><td>The hero's META score (0–100) from <b>all recorded games combined</b>: " + games +
-        " pro games (every MPL region, MTC Türkiye, M7, MSC) plus the match results saved after drafts. Mostly how often the hero is picked or banned, then win rate, trend and " +
+        " pro games (every MPL region, MTC Türkiye, " + ((MLBB.proData && MLBB.proData.regions && MLBB.proData.regions.INTL) || "the latest international event") + ") plus the match results saved after drafts. Mostly how often the hero is picked or banned, then win rate, trend and " +
         "the latest patch (buff/nerf). Recent games count more. See the <b>META Tier List</b> tab.</td></tr>" +
       "<tr><td>Recorded matchups</td><td>" + W.statsMatchup + "</td><td>How often this hero won against the heroes the enemy already picked, in recorded games " +
         "(e.g. answers to Hirara). 40% → 0, 60% → full points. Neutral until the enemy picks.</td></tr>" +

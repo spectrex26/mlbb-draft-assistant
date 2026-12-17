@@ -115,7 +115,7 @@ The app learns from ~2,300 professional games (MPL Indonesia, Philippines, Malay
 Cambodia, MENA, MTC Türkiye, M7 and MSC 2026) and 18 patches, all from
 [Liquipedia](https://liquipedia.net/mobilelegends) (CC-BY-SA 3.0).
 
-- **Only the latest 5 patches** are used (hotfixes like 2.2.16a are not counted as a patch; change `LATEST_PATCHES` / `COUNT_HOTFIXES` in `js/logic/proAnalysis.js`). Pro games come from the **latest MPL season of every region** plus the **2 latest international events**.
+- **Only the latest 5 patches** are used (hotfixes like 2.2.16a are not counted as a patch; change `LATEST_PATCHES` / `COUNT_HOTFIXES` in `js/logic/proAnalysis.js`). Pro games come from the **latest MPL season of every region** plus the **latest international event**.
 - **All regions are combined** into one data set, together with the matches you log yourself
   (one logged match counts like 2 pro games). The pattern engine is `js/logic/proAnalysis.js`.
 - It finds **winning combos** (pairs and trios on the same team) and **answers** (what enemies pick
@@ -191,7 +191,7 @@ Two parts work together, every day, by themselves:
 **A. Your home computer(s)** — Windows Task Scheduler runs `tools\auto-update-local.ps1` at 03:30
 (or as soon as the computer is switched on). Liquipedia blocks GitHub's servers, so this part must run at home. It:
 1. downloads new **patches** (buffs, nerfs, adjustments, revamps),
-2. finds the **latest MPL season** of every region and the **2 latest international events** by itself and downloads their games
+2. finds the **latest MPL season** of every region and the **latest international event** by itself and downloads their games
    (new hero nicknames are matched automatically when they clearly fit one hero),
 3. checks the data — if it looks broken, nothing is uploaded and the website keeps the last good version,
 4. uploads the new data to GitHub. If two computers upload the same day, the second one re-tries on top of the first.

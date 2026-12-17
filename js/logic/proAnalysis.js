@@ -4,7 +4,7 @@
    Learns from recorded games, all combined (no region split), but ONLY
    games played in the latest LATEST_PATCHES patches (older META ignored):
      - professional games  (js/data/proMatches.js: latest MPL season of every
-       region + the 2 latest international events)
+       region + the latest international event)
      - your own logged matches (saved with the "Who won?" pop-up after a draft), each counts as
        USER_GAME_WEIGHT pro games because it is your real rank data
 
