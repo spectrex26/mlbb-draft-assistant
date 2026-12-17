@@ -44,8 +44,10 @@ create table if not exists public.public_matches (
 create table if not exists public.teams (
   code_hash  text primary key,
   name       text not null check (char_length(name) between 1 and 30),
+  use_pro    boolean not null default true,   -- false = suggestions use ONLY the team's own matches
   created_at timestamptz not null default now()
 );
+alter table public.teams add column if not exists use_pro boolean not null default true;
 
 create table if not exists public.team_matches (
   id           text primary key check (char_length(id) between 6 and 64),
@@ -208,6 +210,20 @@ begin
   return 'deleted';
 end $$;
 
+-- Shared "use pro player data?" answer of a team (see patch-003)
+create or replace function public.team_settings(code text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('name', name, 'usePro', use_pro)
+  from public.teams where code_hash = public._code_hash(code);
+$$;
+
+create or replace function public.team_set_use_pro(code text, use_pro boolean) returns boolean
+language sql security definer set search_path = public as $$
+  update public.teams set use_pro = coalesce(team_set_use_pro.use_pro, true)
+  where code_hash = public._code_hash(code)
+  returning true;
+$$;
+
 -- ---------- 6. Who may call what ----------
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.add_public_match(jsonb, text)        to anon, authenticated;
@@ -217,6 +233,8 @@ grant execute on function public.team_add_match(text, jsonb)          to anon, a
 grant execute on function public.team_list_matches(text, date)        to anon, authenticated;
 grant execute on function public.team_delete_match(text, text)        to anon, authenticated;
 grant execute on function public.delete_team(text)                    to anon, authenticated;
+grant execute on function public.team_settings(text)                  to anon, authenticated;
+grant execute on function public.team_set_use_pro(text, boolean)      to anon, authenticated;
 
 -- Tell the Data API to reload so the new tables/functions are visible
 notify pgrst, 'reload schema';

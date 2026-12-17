@@ -164,6 +164,8 @@ saved on their device and only change their own suggestions.
   Each device can add at most 30 matches a day; the same draft + result is only stored once.
 - **Team training:** matches are private to the team. A teammate only needs the **team code** to get
   the same data on their phone. Codes are stored as a hash, and the team tables can't be read directly.
+  Each team also shares one answer to "use pro player data?" (`teams.use_pro`, added by `supabase/patch-003-team-pro-data.sql`):
+  **No** means suggestions use only the team's own scrim matches.
 - Matches older than ~270 days (about 8 patches) are deleted automatically; the app uses the latest 5 patches.
 - Offline? The app keeps working with its saved copy and uploads waiting matches later.
 

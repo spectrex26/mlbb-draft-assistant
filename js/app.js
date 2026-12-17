@@ -299,7 +299,7 @@
       if (useBtn) { state.use = useBtn.dataset.use; render(); return; }
       if (e.target.id === "setupRemoveTeam") { removeTeam(false); return; }
       if (e.target.id === "setupCreateTeam") { createTeam($("setupTeamName").value, false, chosenUsePro()); return; }
-      if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false, chosenUsePro()); return; }
+      if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false); return; }
       if (e.target.id === "resumeDraftBtn") {
         state.mode = state.resume.mode;     // in case another mode / tier was tapped on step 2
         state.options = state.resume.options;
@@ -532,7 +532,7 @@
       }
       // ---- Team Mode buttons ----
       if (e.target.id === "createTeamBtn") { createTeam($("teamNameInput").value, true, chosenUsePro()); return; }
-      if (e.target.id === "joinTeamBtn") { joinTeam($("teamCodeInput").value, true, chosenUsePro()); return; }
+      if (e.target.id === "joinTeamBtn") { joinTeam($("teamCodeInput").value, true); return; }
       if (e.target.id === "activateTeamBtn") {
         MLBB.team.setActive(true);
         state.use = "team";
@@ -634,8 +634,9 @@
     MLBB.team.setUsePro(usePro);
     refreshLearned();
     render();
-    toast(usePro ? "Suggestions now use pro player data + your team's matches."
-                 : "Suggestions now use ONLY your team's own matches (no pro player data).");
+    toast(usePro ? "Whole team: suggestions now use pro player data + your team's matches."
+                 : "Whole team: suggestions now use ONLY your team's own matches (no pro player data).");
+    MLBB.cloud.sync().then(function () { refreshLearned(); render(); });   // share the answer with teammates
   }
 
   // Radio picked before creating / joining: just move the highlight (no redraw, typed text stays)
@@ -695,13 +696,14 @@
   }
 
   // Join with a code: the code is checked online and the team's matches are downloaded
-  function joinTeam(code, fromTeamTab, usePro) {
+  // Joining: the new member follows the team's shared answer (downloaded by sync)
+  function joinTeam(code, fromTeamTab) {
     if (!MLBB.team.isValidCode(code)) { toast("That doesn't look like a team code (example: TM-AB12-CD34-EF).", true); return; }
     code = MLBB.team.normaliseCode(code);
     toast("Checking the team code…");
     MLBB.cloud.teamInfo(code).then(function (name) {
       if (!name) { toast("No team found with this code. Check it with your captain.", true); return; }
-      MLBB.team.join(code, name, usePro);
+      MLBB.team.join(code, name);
       MLBB.team.markRegistered();
       if (!fromTeamTab) state.use = "team";
       syncNow(function (res) {

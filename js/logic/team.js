@@ -76,15 +76,27 @@ window.MLBB = window.MLBB || {};
     return !t || t.usePro !== false;
   }
 
-  function setUsePro(on) {
+  /* The answer is SHARED by the whole team online (teams.use_pro).
+     fromCloud = the answer came from the database (nothing to upload);
+     otherwise it was changed on this device and waits to be uploaded.   */
+  function setUsePro(on, fromCloud) {
     const t = saved();
     if (!t) return;
     t.usePro = !!on;
+    if (fromCloud) delete t.useProPending; else t.useProPending = true;
+    localStorage.setItem(KEY, JSON.stringify(t));
+  }
+
+  // The answer was uploaded: stop retrying
+  function useProUploaded(on) {
+    const t = saved();
+    if (!t || t.usePro !== on) return;
+    delete t.useProPending;
     localStorage.setItem(KEY, JSON.stringify(t));
   }
 
   function create(name, usePro) {
-    const team = { code: randomCode(), name: String(name || "My Team").trim().slice(0, 30) || "My Team", created: new Date().toISOString().slice(0, 10), usePro: usePro !== false };
+    const team = { code: randomCode(), name: String(name || "My Team").trim().slice(0, 30) || "My Team", created: new Date().toISOString().slice(0, 10), usePro: usePro !== false, useProPending: true };
     localStorage.setItem(KEY, JSON.stringify(team));
     return team;
   }
@@ -194,7 +206,7 @@ window.MLBB = window.MLBB || {};
 
   MLBB.team = {
     current: current, saved: saved, setActive: setActive, markRegistered: markRegistered,
-    usesPro: usesPro, setUsePro: setUsePro,
+    usesPro: usesPro, setUsePro: setUsePro, useProUploaded: useProUploaded,
     forget: forget, unsyncedCount: unsyncedCount, create: create, join: join, leave: leave,
     isValidCode: isValidCode, normaliseCode: normaliseCode,
     teamMatches: teamMatches, exportFile: exportFile, importFile: importFile, stats: stats
