@@ -109,9 +109,10 @@
       teamPart = t
         ? '<div class="use-team-box"><span class="small muted">Your team on this device</span>' +
             "<b>👥 " + ui.escapeHtml(t.name) + '</b><code>' + t.code + "</code>" +
-            '<span class="small muted">Suggestions will use pro data + this team\'s training matches.</span>' +
+            ui.teamDataChoice("teamDataUse", t.usePro !== false) +
             '<button class="btn btn-small btn-danger remove-team" id="setupRemoveTeam">✕ Wrong team / created by mistake</button></div>'
         : '<div class="use-team-box">' +
+            ui.teamDataChoice("newTeamData", true) +
             '<div class="team-actions">' +
               '<div class="team-box"><b>Create a team</b><input type="text" id="setupTeamName" maxlength="30" placeholder="Team name">' +
                 '<button class="btn" id="setupCreateTeam">Create</button></div>' +
@@ -129,7 +130,7 @@
           '<button class="mode-card' + (setup.use === "solo" ? " active" : "") + '" data-use="solo"><span class="mc-icon">🎮</span><b>Solo / Public</b>' +
             "<small>Rank or casual games. Suggestions use pro data + public matches.</small></button>" +
           '<button class="mode-card' + (setup.use === "team" ? " active" : "") + '" data-use="team"><span class="mc-icon">👥</span><b>Team training</b>' +
-            "<small>Scrims with your squad. Uses pro data + your team's private training matches.</small></button>" +
+            "<small>Scrims with your squad. Uses your team's private training matches, with or without pro data (you choose).</small></button>" +
         "</div>" +
         teamPart +
         '<button class="btn btn-primary start-btn" id="setupNextBtn">NEXT ▶</button>' +

@@ -298,8 +298,8 @@
       const useBtn = e.target.closest("[data-use]");
       if (useBtn) { state.use = useBtn.dataset.use; render(); return; }
       if (e.target.id === "setupRemoveTeam") { removeTeam(false); return; }
-      if (e.target.id === "setupCreateTeam") { createTeam($("setupTeamName").value, false); return; }
-      if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false); return; }
+      if (e.target.id === "setupCreateTeam") { createTeam($("setupTeamName").value, false, chosenUsePro()); return; }
+      if (e.target.id === "setupJoinTeam") { joinTeam($("setupTeamCode").value, false, chosenUsePro()); return; }
       if (e.target.id === "resumeDraftBtn") {
         state.mode = state.resume.mode;     // in case another mode / tier was tapped on step 2
         state.options = state.resume.options;
@@ -340,6 +340,8 @@
     });
     $("setupScreen").addEventListener("change", function (e) {
       const id = e.target.id;
+      if (e.target.name === "teamDataUse") { changeTeamData(e.target.value !== "team"); return; }
+      if (e.target.name === "newTeamData") { highlightChoice(e.target); return; }
       if (id === "setupImportTeam" && e.target.files[0]) {
         const reader = new FileReader();
         reader.onload = function () {
@@ -529,8 +531,8 @@
         return;
       }
       // ---- Team Mode buttons ----
-      if (e.target.id === "createTeamBtn") { createTeam($("teamNameInput").value, true); return; }
-      if (e.target.id === "joinTeamBtn") { joinTeam($("teamCodeInput").value, true); return; }
+      if (e.target.id === "createTeamBtn") { createTeam($("teamNameInput").value, true, chosenUsePro()); return; }
+      if (e.target.id === "joinTeamBtn") { joinTeam($("teamCodeInput").value, true, chosenUsePro()); return; }
       if (e.target.id === "activateTeamBtn") {
         MLBB.team.setActive(true);
         state.use = "team";
@@ -565,6 +567,8 @@
       }
       if (e.target.id === "tierFilterSelect") { state.tierFilter = e.target.value; renderTab(); return; }
       if (e.target.id === "tierShowAll") { state.tierShowAll = e.target.checked; renderTab(); return; }
+      if (e.target.name === "teamDataUse") { changeTeamData(e.target.value !== "team"); return; }
+      if (e.target.name === "newTeamData") { highlightChoice(e.target); return; }
       if (e.target.id === "teamImportInput" && e.target.files[0]) {
         const reader = new FileReader();
         reader.onload = function () {
@@ -619,8 +623,30 @@
   }
 
   // Create a team: on this device first, then register it online
-  function createTeam(name, fromTeamTab) {
-    const t = MLBB.team.create(name);
+  // "Should suggestions also use pro player data?" answer on the Create / Join screen
+  function chosenUsePro() {
+    const r = document.querySelector('input[name="newTeamData"]:checked');
+    return !r || r.value !== "team";
+  }
+
+  // Changing the data choice of the team you are in (step 1 or the Team tab)
+  function changeTeamData(usePro) {
+    MLBB.team.setUsePro(usePro);
+    refreshLearned();
+    render();
+    toast(usePro ? "Suggestions now use pro player data + your team's matches."
+                 : "Suggestions now use ONLY your team's own matches (no pro player data).");
+  }
+
+  // Radio picked before creating / joining: just move the highlight (no redraw, typed text stays)
+  function highlightChoice(input) {
+    document.querySelectorAll('input[name="' + input.name + '"]').forEach(function (r) {
+      r.closest(".data-choice-opt").classList.toggle("active", r.checked);
+    });
+  }
+
+  function createTeam(name, fromTeamTab, usePro) {
+    const t = MLBB.team.create(name, usePro);
     if (!fromTeamTab) state.use = "team";
     refreshLearned(); render();
     MLBB.cloud.createTeam(t.code, t.name).then(function () {
@@ -669,13 +695,13 @@
   }
 
   // Join with a code: the code is checked online and the team's matches are downloaded
-  function joinTeam(code, fromTeamTab) {
+  function joinTeam(code, fromTeamTab, usePro) {
     if (!MLBB.team.isValidCode(code)) { toast("That doesn't look like a team code (example: TM-AB12-CD34-EF).", true); return; }
     code = MLBB.team.normaliseCode(code);
     toast("Checking the team code…");
     MLBB.cloud.teamInfo(code).then(function (name) {
       if (!name) { toast("No team found with this code. Check it with your captain.", true); return; }
-      MLBB.team.join(code, name);
+      MLBB.team.join(code, name, usePro);
       MLBB.team.markRegistered();
       if (!fromTeamTab) state.use = "team";
       syncNow(function (res) {

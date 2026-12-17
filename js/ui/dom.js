@@ -62,7 +62,23 @@ window.MLBB = window.MLBB || {};
     return '<span class="score score-' + result.color + '">' + result.total + "</span>";
   }
 
+  /* Team data choice (Team Mode): pro player games + the team's matches,
+     or ONLY the team's own training / scrim matches.
+     name = radio group name, usePro = current choice.               */
+  function teamDataChoice(name, usePro) {
+    function opt(value, checked, title, text) {
+      return '<label class="data-choice-opt' + (checked ? " active" : "") + '"><input type="radio" name="' + name + '" value="' + value + '"' +
+        (checked ? " checked" : "") + "><span><b>" + title + '</b><small class="muted">' + text + "</small></span></label>";
+    }
+    return '<div class="data-choice"><span class="small"><b>Should suggestions also use pro player data?</b></span>' +
+      '<div class="data-choice-opts">' +
+        opt("pro", usePro !== false, "🏆 Yes: pro players + our matches", "Pro games plus your scrims. Good when you have few matches yet.") +
+        opt("team", usePro === false, "🔒 No: our matches only", "Everything comes ONLY from your training camp / scrim matches.") +
+      "</div></div>";
+  }
+
   MLBB.ui = {
+    teamDataChoice: teamDataChoice,
     CONFIG: CONFIG,
     escapeHtml: escapeHtml,
     slug: slug,
