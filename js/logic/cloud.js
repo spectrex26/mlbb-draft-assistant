@@ -138,6 +138,14 @@ window.MLBB = window.MLBB || {};
     const register = saved && !saved.registered
       ? createTeam(saved.code, saved.name).then(function () { MLBB.team.markRegistered(); }, function () {})
       : Promise.resolve();
+    // The team's "use pro player data?" answer changed on this device: share it with the team.
+    // (If the database doesn't have patch 003 yet, it simply stays on this device.)
+    const withSetting = register.then(function () {
+      const t = MLBB.team ? MLBB.team.saved() : null;
+      if (!t || !t.useProPending || !t.registered) return;
+      return setTeamUsePro(t.code, t.usePro !== false)
+        .then(function () { MLBB.team.useProUploaded(t.usePro !== false); }, function () {});
+    });
     const uploads = waiting.reduce(function (chain, m) {
       return chain.then(function () {
         return pushMatch(m).then(function () { H.markSynced(m.id); uploaded++; }, function (err) {
@@ -145,11 +153,11 @@ window.MLBB = window.MLBB || {};
           if (!/fetch|network|Failed/i.test(err.message)) H.markSynced(m.id, err.message);
         });
       });
-    }, register);
+    }, withSetting);
 
     return uploads.then(function () {
       const team = MLBB.team ? MLBB.team.current() : null;
-      return team ? pullTeam(team) : pullPublic();
+      return team ? pullTeamSettings(team).then(function () { return pullTeam(team); }) : pullPublic();
     }).then(function (n) {
       status.lastSync = new Date();
       return { uploaded: uploaded, downloaded: n };
@@ -161,6 +169,17 @@ window.MLBB = window.MLBB || {};
   // ---------- teams ----------
   function createTeam(code, name) { return rpc("create_team", { code: code, team_name: name }); }
   function teamInfo(code) { return rpc("team_info", { code: code }); }
+  // Shared team answer: { name, usePro } (needs supabase/patch-003)
+  function teamSettings(code) { return rpc("team_settings", { code: code }); }
+  function setTeamUsePro(code, usePro) { return rpc("team_set_use_pro", { code: code, use_pro: !!usePro }); }
+  // Take the team's shared answer, unless this device has a change still waiting to upload
+  function pullTeamSettings(team) {
+    return teamSettings(team.code).then(function (st) {
+      const t = MLBB.team.saved();
+      if (!st || typeof st.usePro !== "boolean" || !t || t.code !== team.code || t.useProPending) return;
+      if ((t.usePro !== false) !== st.usePro) MLBB.team.setUsePro(st.usePro, true);
+    }, function () { /* patch 003 not installed yet: keep this device's answer */ });
+  }
   // "deleted" | "has_matches" (kept online) | "not_found"
   function deleteTeam(code) { return rpc("delete_team", { code: code }); }
 
@@ -174,7 +193,7 @@ window.MLBB = window.MLBB || {};
 
   MLBB.cloud = {
     CONFIG: CONFIG, status: status, sync: sync, pushMatch: pushMatch, cachedMatches: cachedMatches,
-    createTeam: createTeam, teamInfo: teamInfo, deleteTeam: deleteTeam, deviceId: deviceId, pullPublic: pullPublic, pullTeam: pullTeam,
+    createTeam: createTeam, teamInfo: teamInfo, deleteTeam: deleteTeam, teamSettings: teamSettings, setTeamUsePro: setTeamUsePro, deviceId: deviceId, pullPublic: pullPublic, pullTeam: pullTeam,
     publicSummary: publicSummary
   };
 })();

@@ -49,7 +49,7 @@
           "<b>pro player data</b> (each team match counts like " + MLBB.proAnalysis.SETTINGS.TEAM_GAME_WEIGHT + " pro games) or on their own. " +
           "Your team's data stays private to your team, and public matches are not mixed in.</p>" +
         "</div>" +
-        ui.teamDataChoice("newTeamData", true) +
+        ui.teamDataChoice("newTeamData", true, "New team: should suggestions also use pro player data? <span class=\"muted\">(Joining a team? You follow your team's answer.)</span>") +
         '<div class="team-actions">' +
           '<div class="team-box"><b>Create a team</b><span class="small muted">You get a team code to give your teammates.</span>' +
             '<input type="text" id="teamNameInput" maxlength="30" placeholder="Team name, e.g. Spectre Squad">' +
@@ -80,7 +80,7 @@
       '<div class="notice small">☁ Your team\'s matches are <b>shared online</b>: teammates who join with this code get the same data on their phones. ' +
         "Matches you save are uploaded straight away (or as soon as you're online). " + cloudLine() +
         "<br>The team file is an optional backup.</div>" +
-      ui.teamDataChoice("teamDataUse", MLBB.team.usesPro(team)) +
+      ui.teamDataChoice("teamDataUse", MLBB.team.usesPro(team), "Should suggestions also use pro player data? <span class=\"muted\">(One answer for the whole team)</span>") +
       (MLBB.team.usesPro(team) ? "" : '<p class="small muted">🔒 Pro player data is OFF: the META tier list, combos and recorded matchups come only from ' +
         "your team's matches. Until you have saved some matches, those parts stay neutral.</p>") +
       '<div class="data-actions">' +

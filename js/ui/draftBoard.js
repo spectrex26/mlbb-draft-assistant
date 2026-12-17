@@ -109,10 +109,10 @@
       teamPart = t
         ? '<div class="use-team-box"><span class="small muted">Your team on this device</span>' +
             "<b>👥 " + ui.escapeHtml(t.name) + '</b><code>' + t.code + "</code>" +
-            ui.teamDataChoice("teamDataUse", t.usePro !== false) +
+            ui.teamDataChoice("teamDataUse", t.usePro !== false, "Should suggestions also use pro player data? <span class=\"muted\">(One answer for the whole team)</span>") +
             '<button class="btn btn-small btn-danger remove-team" id="setupRemoveTeam">✕ Wrong team / created by mistake</button></div>'
         : '<div class="use-team-box">' +
-            ui.teamDataChoice("newTeamData", true) +
+            ui.teamDataChoice("newTeamData", true, "New team: should suggestions also use pro player data? <span class=\"muted\">(Joining a team? You follow your team's answer.)</span>") +
             '<div class="team-actions">' +
               '<div class="team-box"><b>Create a team</b><input type="text" id="setupTeamName" maxlength="30" placeholder="Team name">' +
                 '<button class="btn" id="setupCreateTeam">Create</button></div>' +
