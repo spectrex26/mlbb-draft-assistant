@@ -74,6 +74,11 @@
 
   function renderMetaTab(container, groupBy) {
     const PA = MLBB.proAnalysis;
+    if (PA && !PA.hasData() && MLBB.team && MLBB.team.current() && !MLBB.team.usesPro()) {
+      container.innerHTML = '<p class="muted">🔒 This team uses <b>its own matches only</b> (no pro player data), and none are saved yet. ' +
+        "Save your scrim results after each draft and the tier list will build up from them.</p>";
+      return;
+    }
     if (!PA || !PA.hasData()) {
       container.innerHTML = '<p class="muted">No recorded games loaded. Run tools\\fetch-pro-matches.ps1 and tools\\build-pro-data.ps1.</p>';
       return;
@@ -109,11 +114,13 @@
       "</div>" +
       '<p class="small muted">From <b>' + stats.games + "</b> recorded games played in the <b>latest " +
         (stats.window ? stats.window.count + " patches (" + stats.window.fromPatch + " → " + stats.window.toPatch + ")" : "patches") +
-        "</b>, all regions combined: " + stats.proGames + " pro games (latest MPL season of ID, PH, MY, SG, KH, MENA, MTC Türkiye + the 2 latest international events)" +
+        "</b>" + (stats.teamOnly
+          ? ": <b>🔒 your team's matches only</b> (pro player data is turned off for this team)"
+          : ", all regions combined: " + stats.proGames + " pro games (latest MPL season of ID, PH, MY, SG, KH, MENA, MTC Türkiye + the 2 latest international events)") +
         (stats.team
           ? " + <b>" + stats.teamGames + " training matches of 👥 " + ui.escapeHtml(stats.team.name) + "</b> (Team Mode: public matches not used)"
           : (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : " + logged matches (none yet)")) +
-        ". <b>Newest pro game: " + ui.escapeHtml(MLBB.proData && MLBB.proData.collected || "?") + "</b>" +
+        (stats.teamOnly ? "" : ". <b>Newest pro game: " + ui.escapeHtml(MLBB.proData && MLBB.proData.collected || "?") + "</b>") +
         ". Heroes that are picked and banned the most rank highest. Hover a hero for its numbers. " +
         'Source: <a href="https://liquipedia.net/mobilelegends" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0).</p>' +
       (patchInfo ? '<div class="patch-box">' + patchInfo + "</div>" : "") +

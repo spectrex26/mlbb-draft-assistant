@@ -13,7 +13,8 @@
    The weights change with the draft phase (early: META more, late: counters
    more) and are re-scaled to 100. Counter = COVERAGE of the enemy picks.
    Total is capped to 0-100. Weights and bonuses live in js/data/rules.js.
-   "Recorded games" = all pro games + the player's logged matches.
+   "Recorded games" = all pro games + the player's logged matches
+   (a team that chose "our matches only" uses just its own matches).
 
    Colour:  70+ GREEN (strong)   50-69 YELLOW (situational)   <50 RED (weak)
 

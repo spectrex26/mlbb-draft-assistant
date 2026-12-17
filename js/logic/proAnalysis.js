@@ -86,12 +86,16 @@ window.MLBB = window.MLBB || {};
   /* ---------- 1. All games, pro + user, in one format ---------- */
   function readGames() {
     const games = [];
-    ((MLBB.proData && MLBB.proData.games) || []).forEach(function (g) {
-      games.push({ time: toTime(g[0]), source: "pro", t1: g[2], t2: g[3], b1: g[4], b2: g[5], winner: g[6], factor: 1 });
-    });
     // Team Mode: ONLY this team's matches (x TEAM_GAME_WEIGHT), no public/personal ones.
     // Normal mode: personal/public matches (x USER_GAME_WEIGHT), never any team's matches.
     const team = MLBB.team ? MLBB.team.current() : null;
+    // A team that chose "Our matches only" gets NO pro games: everything comes from its own scrims.
+    const usePro = !team || team.usePro !== false;
+    if (usePro) {
+      ((MLBB.proData && MLBB.proData.games) || []).forEach(function (g) {
+        games.push({ time: toTime(g[0]), source: "pro", t1: g[2], t2: g[3], b1: g[4], b2: g[5], winner: g[6], factor: 1 });
+      });
+    }
     // This device's matches + matches downloaded from the cloud (same id = same match, counted once)
     const local = MLBB.matchHistory ? MLBB.matchHistory.loadMatches() : [];
     const cloud = MLBB.cloud ? MLBB.cloud.cachedMatches() : [];
@@ -152,6 +156,7 @@ window.MLBB = window.MLBB || {};
     const result = {
       games: games.length, proGames: 0, userGames: 0, teamGames: 0, window: patchWindow(),
       team: MLBB.team ? MLBB.team.current() : null,
+      teamOnly: !!(MLBB.team && MLBB.team.current() && !MLBB.team.usesPro()),   // "Our matches only": no pro games
       heroes: {}, pair: {}, trio: {}, vs: {}, banPick: null, pickSlot: {},
       firstDate: null, lastDate: null, latestPatch: null, newPatches: []
     };

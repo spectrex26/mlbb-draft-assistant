@@ -6,7 +6,9 @@
      - teammates join with the code (or by importing the team file)
      - matches logged while the team is active are TEAM matches
    In Team Mode the suggestions use:  pro games + this team's matches
-   (each team match counts like TEAM_GAME_WEIGHT pro games). Public /
+   (each team match counts like TEAM_GAME_WEIGHT pro games), or, if the
+   team chose "Our matches only" (usePro: false), ONLY the team's own
+   training / scrim matches with no pro games at all. Public /
    personal matches are NOT mixed in, and team matches never go into
    public suggestions.
 
@@ -66,15 +68,30 @@ window.MLBB = window.MLBB || {};
     localStorage.setItem(KEY, JSON.stringify(t));
   }
 
-  function create(name) {
-    const team = { code: randomCode(), name: String(name || "My Team").trim().slice(0, 30) || "My Team", created: new Date().toISOString().slice(0, 10) };
+  /* Data choice: does this team also learn from pro player games?
+     usePro true (default) = pro games + team matches,
+     usePro false          = ONLY the team's own training / scrim matches. */
+  function usesPro(team) {
+    const t = team === undefined ? current() : team;
+    return !t || t.usePro !== false;
+  }
+
+  function setUsePro(on) {
+    const t = saved();
+    if (!t) return;
+    t.usePro = !!on;
+    localStorage.setItem(KEY, JSON.stringify(t));
+  }
+
+  function create(name, usePro) {
+    const team = { code: randomCode(), name: String(name || "My Team").trim().slice(0, 30) || "My Team", created: new Date().toISOString().slice(0, 10), usePro: usePro !== false };
     localStorage.setItem(KEY, JSON.stringify(team));
     return team;
   }
 
-  function join(code, name) {
+  function join(code, name, usePro) {
     if (!isValidCode(code)) return { ok: false, error: "That doesn't look like a team code (example: TM-AB12-CD34-EF)." };
-    const team = { code: normaliseCode(code), name: String(name || "Team").trim().slice(0, 30) || "Team", created: new Date().toISOString().slice(0, 10) };
+    const team = { code: normaliseCode(code), name: String(name || "Team").trim().slice(0, 30) || "Team", created: new Date().toISOString().slice(0, 10), usePro: usePro !== false };
     localStorage.setItem(KEY, JSON.stringify(team));
     return { ok: true, team: team };
   }
@@ -130,7 +147,8 @@ window.MLBB = window.MLBB || {};
     if (mine && mine.code !== code) {
       return { ok: false, error: "This file is for team “" + data.team.name + "”. Leave your current team first." };
     }
-    if (!mine) join(code, data.team.name);
+    // A new member takes the team's data choice from the file (pro + team, or team only)
+    if (!mine) join(code, data.team.name, data.team.usePro !== false);
     else setActive(true);
     // Only accept matches tagged with THIS team
     const matches = (data.matches || []).filter(function (m) { return m && m.team === code; });
@@ -176,6 +194,7 @@ window.MLBB = window.MLBB || {};
 
   MLBB.team = {
     current: current, saved: saved, setActive: setActive, markRegistered: markRegistered,
+    usesPro: usesPro, setUsePro: setUsePro,
     forget: forget, unsyncedCount: unsyncedCount, create: create, join: join, leave: leave,
     isValidCode: isValidCode, normaliseCode: normaliseCode,
     teamMatches: teamMatches, exportFile: exportFile, importFile: importFile, stats: stats

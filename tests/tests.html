@@ -270,6 +270,21 @@
           const teamWeight = PA.SETTINGS.TEAM_GAME_WEIGHT;
           check("A team match counts like " + teamWeight + " pro games", teamWeight === 3);
 
+          check("New team uses pro data by default", T.usesPro() === true && s.proGames > 0);
+
+          // "Our matches only": no pro games at all, only the team's 4 matches
+          T.setUsePro(false); PA.reset();
+          let only = PA.compute();
+          check("Team-only data: 0 pro games, 4 team games", only.proGames === 0 && only.teamGames === 4 && only.games === 4 && only.teamOnly === true);
+          check("Team-only data: the setting is remembered on the team", T.current().usePro === false && !T.usesPro());
+          T.setUsePro(true); PA.reset();
+          only = PA.compute();
+          check("Switching back: pro games are used again", only.proGames > 0 && only.teamGames === 4 && !only.teamOnly);
+          check("Creating a team with 'our matches only' saves the choice",
+            (function () { const keep = localStorage.getItem("mlbbDraft.team.v1"); const x = T.create("X", false);
+              const ok = x.usePro === false; localStorage.setItem("mlbbDraft.team.v1", keep); return ok; })());
+          PA.reset();
+
           const st = T.stats();
           check("Team Stats: 3–1, 75% (from our side)", st.counted === 4 && st.wins === 3 && Math.round(st.winRate * 100) === 75);
           check("Team Stats: hero table and best combos", st.heroes.length === 5 && st.bestPairs.length > 0);
