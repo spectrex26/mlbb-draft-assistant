@@ -101,7 +101,10 @@
       section("Stage 6 – Recorded games, patches, META & combos");
       safe("pro", function () {
         const PA = MLBB.proAnalysis, games = MLBB.proData.games;
-        check("Pro data loaded (" + games.length + " games)", games.length >= 300);
+        check("Pro data loaded (" + games.length + " games)", games.length >= 200);
+        const regions = Array.from(new Set(games.map(function (g) { return g[1]; }))).sort();
+        check("Pro data only from MPL ID, PH, MY, Turkiye + 1 international event (" + regions.join(", ") + ")",
+          regions.every(function (r) { return ["ID", "INTL", "MY", "PH", "TR"].indexOf(r) !== -1; }));
         const badIds = games.filter(function (g) {
           return g[2].concat(g[3], g[4], g[5]).some(function (hid) { return !MLBB.heroById[hid]; }) || g[2].length !== 5 || g[3].length !== 5;
         });
@@ -304,6 +307,38 @@
           check("Wrong code is rejected", !T.join("hello").ok);
           check("Lower-case code with spaces is accepted", T.isValidCode(t.code.toLowerCase().replace(/-/g, " ")));
         } finally {
+          if (backupM === null) localStorage.removeItem("mlbbDraft.matches.v1"); else localStorage.setItem("mlbbDraft.matches.v1", backupM);
+          if (backupT === null) localStorage.removeItem("mlbbDraft.team.v1"); else localStorage.setItem("mlbbDraft.team.v1", backupT);
+          PA.reset();
+        }
+      });
+
+      section("Stage 9b – Rank data is split by rank tier");
+      safe("rank scope", function () {
+        const H = MLBB.matchHistory, PA = MLBB.proAnalysis, T = MLBB.team;
+        const backupM = localStorage.getItem("mlbbDraft.matches.v1");
+        const backupT = localStorage.getItem("mlbbDraft.team.v1");
+        let scope = { mode: "rank", tier: "epic" };
+        try {
+          H.clearAll(); T.leave();
+          function rm(n, mode, tier) {
+            return { id: "rk_" + n, date: "2026-12-03", mode: mode, tier: tier, winner: "blue",
+              blue: { bans: [], picks: ["Tigreal", "Ling", "Pharsa", "Layla", "Chou"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) },
+              red: { bans: [], picks: ["Franco", "Fanny", "Eudora", "Miya", "Zilong"].map(function (x) { return { heroId: id(x), lane: "Mid" }; }) } };
+          }
+          H.addMatch(rm(1, "rank", "epic")); H.addMatch(rm(2, "rank", "epic"));
+          H.addMatch(rm(3, "rank", "mythic")); H.addMatch(rm(4, "rank", "legend")); H.addMatch(rm(5, "custom", null));
+          PA.setScope(function () { return scope; });
+          check("Epic draft uses ONLY the 2 Epic matches", PA.compute().userGames === 2 && PA.compute().scope.tier === "epic");
+          scope = { mode: "rank", tier: "mythic" };
+          check("Switching to Mythic: only the 1 Mythic match (recomputed by itself)", PA.compute().userGames === 1);
+          scope = { mode: "rank", tier: "legend" };
+          check("Legend: only the 1 Legend match", PA.compute().userGames === 1);
+          check("A rank match without a tier is never used in rank mode", !PA.inScope({ mode: "rank" }, { mode: "rank", tier: "epic" }));
+          scope = { mode: "custom", tier: "epic" };
+          check("Custom / Tournament mode: not split (all 5 matches)", PA.compute().userGames === 5 && !PA.compute().scope);
+        } finally {
+          PA.setScope(null);
           if (backupM === null) localStorage.removeItem("mlbbDraft.matches.v1"); else localStorage.setItem("mlbbDraft.matches.v1", backupM);
           if (backupT === null) localStorage.removeItem("mlbbDraft.team.v1"); else localStorage.setItem("mlbbDraft.team.v1", backupT);
           PA.reset();
