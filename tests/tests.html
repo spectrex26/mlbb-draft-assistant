@@ -52,7 +52,7 @@
 
         const empty = E.createDraft("tournament", {});
         const recs = REC.recommendPicks(empty, "blue");
-        check("Empty draft scores all 133 heroes", recs.length === 133);
+        check("Empty draft scores all " + MLBB.heroes.length + " heroes", recs.length === MLBB.heroes.length);
         const maxSum = recs[0].parts.filter(function (p) { return !p.bonus; }).reduce(function (s, p) { return s + p.max; }, 0);
         check("Main score parts' maximums add up to 100", Math.abs(maxSum - 100) < 0.001, maxSum);
         check("Every score is between 0 and 100", recs.every(function (r) { return r.total >= 0 && r.total <= 100; }));
@@ -455,7 +455,7 @@
     section("Stage 1 – Hero database");
     safe("hero data", function () {
       const H = MLBB.heroes;
-      check("133 heroes loaded", H.length === 133, "found " + H.length);
+      check(H.length + " heroes loaded (new heroes are added automatically)", H.length >= 133, "found " + H.length);
       const ids = new Set(H.map(function (h) { return h.id; }));
       check("All ids unique", ids.size === H.length);
       const names = new Set(H.map(function (h) { return h.name.toLowerCase(); }));
