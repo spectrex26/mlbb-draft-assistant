@@ -64,7 +64,7 @@ window.MLBB = window.MLBB || {};
       return { picks: t.picks.map(function (p) { return { heroId: p.heroId, lane: p.lane }; }), bans: (t.bans || []).slice() };
     };
     const out = {
-      id: m.id, date: m.date, mode: m.mode, blue: side(m.blue), red: side(m.red), winner: m.winner,
+      id: m.id, date: m.date, mode: m.mode, tier: m.tier || null, blue: side(m.blue), red: side(m.red), winner: m.winner,
       durationMin: m.durationMin, blueKills: m.blueKills, redKills: m.redKills
     };
     if (m.ourSide) out.ourSide = m.ourSide;
@@ -94,15 +94,22 @@ window.MLBB = window.MLBB || {};
   }
 
   // ---------- download ----------
+  // Rank tier column needs supabase/patch-004-rank-tier.sql. Until that is
+  // installed the download simply runs without it (those matches then have
+  // no tier and are not used in rank mode).
   function pullPublic() {
-    const cols = "id,played_on,mode,blue,red,winner,duration_min,blue_kills,red_kills";
-    const url = CONFIG.url + "/rest/v1/public_matches?select=" + cols + "&played_on=gte." + sinceDate() + "&order=played_on.desc&limit=5000";
-    return fetch(url, { headers: headers() })
+    const base = "id,played_on,mode,blue,red,winner,duration_min,blue_kills,red_kills";
+    const get = function (cols) {
+      const url = CONFIG.url + "/rest/v1/public_matches?select=" + cols + "&played_on=gte." + sinceDate() + "&order=played_on.desc&limit=5000";
+      return fetch(url, { headers: headers() });
+    };
+    return get(base + ",tier")
+      .then(function (res) { return res.status === 400 ? get(base) : res; })
       .then(function (res) { if (!res.ok) throw new Error("Cloud error " + res.status); return res.json(); })
       .then(function (rows) {
         status.online = true;
         const matches = rows.map(function (r) {
-          return { id: r.id, date: r.played_on, mode: r.mode, blue: r.blue, red: r.red, winner: r.winner,
+          return { id: r.id, date: r.played_on, mode: r.mode, tier: r.tier || null, blue: r.blue, red: r.red, winner: r.winner,
             durationMin: r.duration_min, blueKills: r.blue_kills, redKills: r.red_kills, cloud: true };
         });
         localStorage.setItem(CACHE_PUBLIC, JSON.stringify({ fetched: new Date().toISOString(), matches: matches }));

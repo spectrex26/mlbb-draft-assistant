@@ -67,14 +67,20 @@
     }));
   }
 
-  // Matches for the current mode: Team Mode = this team's matches only; normal = personal/public only
+  // Matches for the current mode: Team Mode = this team's matches only; normal = personal/public only.
+  // Rank mode: ONLY matches of the chosen rank tier (Epic draft -> Epic matches), never all ranks mixed.
   function visibleMatches() {
     const team = MLBB.team.current();
-    if (team) return MLBB.team.teamMatches(team.code);   // includes teammates' matches from the cloud
-    return HIST.loadMatches().filter(function (m) { return !m.team; });
+    const list = team ? MLBB.team.teamMatches(team.code)   // includes teammates' matches from the cloud
+      : HIST.loadMatches().filter(function (m) { return !m.team; });
+    return list.filter(function (m) { return MLBB.proAnalysis.inScope(m); });
   }
 
+  // "rank:epic", "rank:legend", ... or "all" (tournament / custom)
+  function scopeKey() { return state.mode === "rank" ? "rank:" + state.options.tier : "all"; }
+
   function refreshLearned() {
+    state.learnedScope = scopeKey();
     state.learned = HIST.buildLearned(visibleMatches());
     MLBB.proAnalysis.reset(); // logged matches feed the pattern engine too
   }
@@ -173,6 +179,7 @@
 
   /* ---------------- 3. RENDER (redraw everything) ---------------- */
   function render() {
+    if (state.learnedScope !== scopeKey()) refreshLearned();   // rank tier changed -> that tier's data only
     const draft = state.draft;
     const step = E.currentStep(draft);
 
@@ -740,6 +747,7 @@
   // Not drafting yet: always start at step 1 (Solo or Team), pre-selected from last time
   state.setupStep = 1;
   state.use = MLBB.team.current() ? "team" : "solo";
+  MLBB.proAnalysis.setScope(function () { return { mode: state.mode, tier: state.options.tier }; });
   refreshLearned();
   bindEvents();
   render();

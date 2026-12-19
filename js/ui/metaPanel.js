@@ -85,6 +85,9 @@
     }
     const stats = PA.compute();
     const list = PA.tierList(groupBy);
+    // Rank mode: only matches of the chosen rank tier are used (never all ranks mixed)
+    const rankInfo = stats.scope && MLBB.draftModes.RANK_TIERS ? MLBB.draftModes.RANK_TIERS[stats.scope.tier] : null;
+    const rankText = stats.scope ? " of rank " + ui.escapeHtml(rankInfo ? rankInfo.label : stats.scope.tier) + " only" : "";
     const groups = Object.keys(list);
 
     const patchInfo = stats.newPatches.map(function (p) {
@@ -116,10 +119,10 @@
         (stats.window ? stats.window.count + " patches (" + stats.window.fromPatch + " → " + stats.window.toPatch + ")" : "patches") +
         "</b>" + (stats.teamOnly
           ? ": <b>🔒 your team's matches only</b> (pro player data is turned off for this team)"
-          : ", all regions combined: " + stats.proGames + " pro games (latest MPL season of ID, PH, MY, SG, KH, MENA, MTC Türkiye + the latest international event: " + ui.escapeHtml((MLBB.proData && MLBB.proData.regions && MLBB.proData.regions.INTL) || "?") + ")") +
+          : ", all regions combined: " + stats.proGames + " pro games (latest season of MPL ID, MPL PH, MPL MY, MTC Türkiye + the latest international event: " + ui.escapeHtml((MLBB.proData && MLBB.proData.regions && MLBB.proData.regions.INTL) || "?") + ")") +
         (stats.team
           ? " + <b>" + stats.teamGames + " training matches of 👥 " + ui.escapeHtml(stats.team.name) + "</b> (Team Mode: public matches not used)"
-          : (stats.userGames ? " + <b>" + stats.userGames + " logged matches</b>" : " + logged matches (none yet)")) +
+          : (stats.userGames ? " + <b>" + stats.userGames + " logged matches" + rankText + "</b>" : " + logged matches" + rankText + " (none yet)")) +
         (stats.teamOnly ? "" : ". <b>Newest pro game: " + ui.escapeHtml(MLBB.proData && MLBB.proData.collected || "?") + "</b>") +
         ". Heroes that are picked and banned the most rank highest. Hover a hero for its numbers. " +
         'Source: <a href="https://liquipedia.net/mobilelegends" target="_blank" rel="noopener">Liquipedia</a> (CC-BY-SA 3.0).</p>' +

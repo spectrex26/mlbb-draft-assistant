@@ -30,6 +30,7 @@ create table if not exists public.public_matches (
   id           text primary key check (char_length(id) between 6 and 64),
   played_on    date not null,
   mode         text check (char_length(mode) <= 20),
+  tier         text check (tier is null or tier in ('epic', 'legend', 'mythic')),   -- rank tier (patch-004)
   blue         jsonb not null,          -- { "picks": [ {"heroId": 1, "lane": "Jungle"} x5 ], "bans": [ids] }
   red          jsonb not null,
   winner       text not null check (winner in ('blue', 'red')),
@@ -54,6 +55,7 @@ create table if not exists public.team_matches (
   code_hash    text not null references public.teams(code_hash) on delete cascade,
   played_on    date not null,
   mode         text check (char_length(mode) <= 20),
+  tier         text check (tier is null or tier in ('epic', 'legend', 'mythic')),   -- rank tier (patch-004)
   blue         jsonb not null,
   red          jsonb not null,
   winner       text not null check (winner in ('blue', 'red')),
@@ -80,7 +82,7 @@ create policy "anyone can read public matches" on public.public_matches
 
 -- Column-level grant: the device id is NOT readable
 revoke all on public.public_matches from anon, authenticated;
-grant select (id, played_on, mode, blue, red, winner, duration_min, blue_kills, red_kills, created_at)
+grant select (id, played_on, mode, tier, blue, red, winner, duration_min, blue_kills, red_kills, created_at)
   on public.public_matches to anon, authenticated;
 
 -- teams / team_matches: no policies and no grants -> only reachable through the functions below
@@ -99,6 +101,12 @@ language sql immutable set search_path = public as $$
        where coalesce(p ->> 'heroId', '') !~ '^[0-9]{1,3}$'
           or (p ->> 'heroId')::int not between 1 and 300
      );
+$$;
+
+-- Rank tier of a match: only known names, and only for Rank mode (patch-004)
+create or replace function public._tier(m jsonb) returns text
+language sql immutable set search_path = public as $$
+  select case when m ->> 'mode' = 'rank' and m ->> 'tier' in ('epic', 'legend', 'mythic') then m ->> 'tier' end;
 $$;
 
 create or replace function public._code_hash(code text) returns text
@@ -133,8 +141,8 @@ begin
   end if;
 
   fp := md5((m ->> 'date') || (m -> 'blue' -> 'picks')::text || (m -> 'red' -> 'picks')::text || (m ->> 'winner'));
-  insert into public.public_matches (id, played_on, mode, blue, red, winner, duration_min, blue_kills, red_kills, device, fingerprint)
-  values (m ->> 'id', (m ->> 'date')::date, left(m ->> 'mode', 20), m -> 'blue', m -> 'red', m ->> 'winner',
+  insert into public.public_matches (id, played_on, mode, tier, blue, red, winner, duration_min, blue_kills, red_kills, device, fingerprint)
+  values (m ->> 'id', (m ->> 'date')::date, left(m ->> 'mode', 20), public._tier(m), m -> 'blue', m -> 'red', m ->> 'winner',
           nullif(m ->> 'durationMin', '')::numeric, nullif(m ->> 'blueKills', '')::int, nullif(m ->> 'redKills', '')::int,
           device, fp)
   on conflict do nothing;
@@ -171,8 +179,8 @@ begin
   if (select count(*) from public.team_matches t where t.code_hash = h and t.created_at > now() - interval '1 day') >= 200 then
     raise exception 'Daily limit reached (200 matches per team per day)';
   end if;
-  insert into public.team_matches (id, code_hash, played_on, mode, blue, red, winner, our_side, duration_min, blue_kills, red_kills, notes)
-  values (m ->> 'id', h, (m ->> 'date')::date, left(m ->> 'mode', 20), m -> 'blue', m -> 'red', m ->> 'winner',
+  insert into public.team_matches (id, code_hash, played_on, mode, tier, blue, red, winner, our_side, duration_min, blue_kills, red_kills, notes)
+  values (m ->> 'id', h, (m ->> 'date')::date, left(m ->> 'mode', 20), public._tier(m), m -> 'blue', m -> 'red', m ->> 'winner',
           nullif(m ->> 'ourSide', ''), nullif(m ->> 'durationMin', '')::numeric, nullif(m ->> 'blueKills', '')::int,
           nullif(m ->> 'redKills', '')::int, left(m ->> 'notes', 300))
   on conflict (id) do nothing;
@@ -185,7 +193,7 @@ end $$;
 create or replace function public.team_list_matches(code text, since date) returns setof jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'id', id, 'date', played_on, 'mode', mode, 'blue', blue, 'red', red, 'winner', winner,
+    'id', id, 'date', played_on, 'mode', mode, 'tier', tier, 'blue', blue, 'red', red, 'winner', winner,
     'ourSide', our_side, 'durationMin', duration_min, 'blueKills', blue_kills, 'redKills', red_kills, 'notes', notes)
   from public.team_matches
   where code_hash = public._code_hash(code) and played_on >= since

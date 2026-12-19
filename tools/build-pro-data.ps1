@@ -107,7 +107,7 @@ window.MLBB = window.MLBB || {};
 MLBB.proData = {
   source: "Liquipedia (CC-BY-SA 3.0)",
   collected: "$today",
-  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", SG: "MPL Singapore", KH: "MPL Cambodia", MENA: "MPL MENA", TR: "MTC T\u00fcrkiye", INTL: "$intlLabel" },
+  regions: { ID: "MPL Indonesia", PH: "MPL Philippines", MY: "MPL Malaysia", TR: "MTC T\u00fcrkiye", INTL: "$intlLabel" },
   games: [
 "@
 $body = ($lines | ForEach-Object { "    " + $_ }) -join ",`n"

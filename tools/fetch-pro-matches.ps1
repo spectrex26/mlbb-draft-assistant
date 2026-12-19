@@ -19,20 +19,18 @@
 # a new MPL season replaces the old one automatically. If the newest season
 # has no games yet (page made before it starts), the season before is used.
 #   Prefix = Liquipedia page name before the season number
+# User decision (Dec 2026): ONLY MPL ID, MPL PH, MPL MY and Turkiye. Others removed.
 $Leagues = @(
   @{ Region = "ID";   Prefix = "MPL/Indonesia/Season " },
   @{ Region = "PH";   Prefix = "MPL/Philippines/Season " },
   @{ Region = "MY";   Prefix = "MPL/Malaysia/Season " },
-  @{ Region = "SG";   Prefix = "MPL/Singapore/Season " },
-  @{ Region = "KH";   Prefix = "MPL/Cambodia/Season " },
-  @{ Region = "MENA"; Prefix = "MPL/MENA/Season " },
   @{ Region = "TR";   Prefix = "MTC Turkiye Championship/Season " }
 )
 # International: only the newest event (M-Series World Championship or MSC,
-# ordered by start date) that already has games.
+# ordered by start date) that already has games - e.g. M8 while it is running.
 $InternationalEvents = 1
 # Safety: fewer games than this means something went wrong -> don't save
-$MinGames = 300
+$MinGames = 200   # 4 leagues now (was 7)
 
 # ---------- 2. Settings ----------
 $Api       = "https://liquipedia.net/mobilelegends/api.php"

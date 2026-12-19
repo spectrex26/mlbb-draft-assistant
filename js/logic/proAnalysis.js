@@ -83,6 +83,23 @@ window.MLBB = window.MLBB || {};
     };
   }
 
+  /* ---------- 0b. Rank scope ----------
+     In RANK mode only logged matches of the SAME rank tier are used
+     (Epic draft -> Epic matches only; never all ranks mixed). The app tells
+     us its current mode + tier with setScope(). Other modes: unchanged. */
+  let scopeFn = function () { return null; };
+  function setScope(fn) { scopeFn = typeof fn === "function" ? fn : function () { return null; }; reset(); }
+  function currentScope() {
+    const s = scopeFn();
+    return s && s.mode === "rank" && s.tier ? { mode: "rank", tier: s.tier } : null;
+  }
+  function scopeKey() { const s = currentScope(); return s ? "rank:" + s.tier : "all"; }
+  // Does this logged match belong to the current scope? (matches without a tier never count in rank mode)
+  function inScope(m, scope) {
+    if (scope === undefined) scope = currentScope();
+    return !scope || (!!m && m.mode === "rank" && m.tier === scope.tier);
+  }
+
   /* ---------- 1. All games, pro + user, in one format ---------- */
   function readGames() {
     const games = [];
@@ -100,6 +117,7 @@ window.MLBB = window.MLBB || {};
     const local = MLBB.matchHistory ? MLBB.matchHistory.loadMatches() : [];
     const cloud = MLBB.cloud ? MLBB.cloud.cachedMatches() : [];
     const seen = {};
+    const scope = currentScope();
     const userMatches = local.concat(cloud).filter(function (m) {
       if (!m || !m.id || seen[m.id]) return false;
       seen[m.id] = true;
@@ -108,6 +126,7 @@ window.MLBB = window.MLBB || {};
     userMatches.forEach(function (m) {
       if (!m.blue || !m.red || !m.date) return;
       if (team ? m.team !== team.code : !!m.team) return;
+      if (!inScope(m, scope)) return;   // rank mode: only matches of the same rank tier
       const ids = function (list) { return (list || []).map(function (p) { return typeof p === "object" ? p.heroId : p; }); };
       games.push({
         time: toTime(m.date), source: team ? "team" : "user",
@@ -147,14 +166,16 @@ window.MLBB = window.MLBB || {};
   }
 
   /* ---------- 2. Compute everything once (cached) ---------- */
-  let cache = null;
+  let cache = null, cacheScope = "";
   function reset() { cache = null; tierCache = {}; }
 
   function compute() {
+    if (cache && cacheScope !== scopeKey()) reset();   // rank tier changed -> recompute
     if (cache) return cache;
+    cacheScope = scopeKey();
     const games = readGames();
     const result = {
-      games: games.length, proGames: 0, userGames: 0, teamGames: 0, window: patchWindow(),
+      games: games.length, scope: currentScope(), proGames: 0, userGames: 0, teamGames: 0, window: patchWindow(),
       team: MLBB.team ? MLBB.team.current() : null,
       teamOnly: !!(MLBB.team && MLBB.team.current() && !MLBB.team.usesPro()),   // "Our matches only": no pro games
       heroes: {}, pair: {}, trio: {}, vs: {}, banPick: null, pickSlot: {},
@@ -304,6 +325,7 @@ window.MLBB = window.MLBB || {};
   /* ---------- 3. Tier lists ---------- */
   let tierCache = {};
   function tierList(groupBy) {
+    if (cache && cacheScope !== scopeKey()) reset();
     if (tierCache[groupBy]) return tierCache[groupBy];
     const stats = compute();
     const groups = groupBy === "lane" ? MLBB.LANES : MLBB.ROLES;
@@ -436,6 +458,9 @@ window.MLBB = window.MLBB || {};
     reset: reset,
     patchWindow: patchWindow,
     tierList: tierList,
+    setScope: setScope,
+    currentScope: currentScope,
+    inScope: inScope,
     heroTier: heroTier,
     pair: pair,
     trio: trio,
