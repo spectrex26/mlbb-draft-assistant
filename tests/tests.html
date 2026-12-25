@@ -412,6 +412,45 @@
           MLBB.heroes.filter(function (h) { const m = V.match(h.name); return !m || m.heroId !== h.id; }).map(function (h) { return h.name; }).join(", "));
         heard("ban", null);
         heard("hello there", null);
+
+        // Commands: "Ban Lancelot" / "Pick Lancelot"
+        function said(alts, action, name, sure) {
+          const u = V.understand([].concat(alts));
+          const got = [u.action, u.heroId ? MLBB.heroById[u.heroId].name : null, u.sure].join(" / ");
+          check("Said “" + [].concat(alts).join("” or “") + "” → " + [action, name, sure].join(" / "), got === [action, name, sure].join(" / "), "got " + got);
+        }
+        const wordsBackup = localStorage.getItem("mlbbDraft.voiceWords.v1");
+        localStorage.removeItem("mlbbDraft.voiceWords.v1");
+        try {
+          said("Ban Lancelot", "ban", "Lancelot", true);
+          said("pick Lancelot.", "pick", "Lancelot", true);
+          said("Lancelot", null, "Lancelot", true);
+          said("ban Yu Zhong", "ban", "Yu Zhong", true);
+          ["ban Ling", "Ban link", "van Ling", "band link", "banning", "banling", "ban ring"].forEach(function (t) { said(t, "ban", "Ling", true); });
+          ["ban Chou", "ban show", "ban Joe", "banjo", "Ben Chow"].forEach(function (t) { said(t, "ban", "Chou", true); });
+          ["pick Chou", "Pikachu", "pick two", "pick you", "big chow", "picture"].forEach(function (t) { said(t, "pick", "Chou", true); });
+          ["pick Ling", "pig link", "pickling"].forEach(function (t) { said(t, "pick", "Ling", true); });
+          said("ban Joy", "ban", "Joy", true);
+          said(["ban Joy", "ban Joe"], "ban", "Joy", true);
+          said(["banana", "ban Nana"], "ban", "Nana", true);
+          said("ban Berlin", "ban", "Bane", false);     // only a rough guess: never banned at once
+          check("Loose words never break a hero's own name", MLBB.heroes.every(function (h) {
+            const u = V.understand([h.name]); return u.heroId === h.id && u.action === null; }));
+          check("“Ban” / “Pick” works for every hero", MLBB.heroes.every(function (h) {
+            return ["ban", "pick"].every(function (a) { const u = V.understand([a + " " + h.name]); return u.heroId === h.id && u.action === a && u.sure; }); }));
+          const nothing = V.understand(["ban"]);
+          check("Only “ban” does nothing", nothing.heroId === null && !nothing.sure);
+
+          // Corrections are remembered
+          check("A correction is saved", V.learn("ban turtle", id("Chou")));
+          said("ban turtle", "ban", "Chou", true);
+          said("turtle", null, "Chou", true);
+          check("A correction can't replace another hero's name", !V.learn("ban Joy", id("Chou")));
+          said("ban Joy", "ban", "Joy", true);
+        } finally {
+          if (wordsBackup === null) localStorage.removeItem("mlbbDraft.voiceWords.v1");
+          else localStorage.setItem("mlbbDraft.voiceWords.v1", wordsBackup);
+        }
       });
 
       section("Stage 11 – Smarter suggestions (coverage, prediction, phase)");

@@ -33,6 +33,7 @@
     use: "solo",          // "solo" (public data) or "team" (team training data)
     resume: null,         // unfinished draft from the last visit: { mode, step, of }
     showDone: false,      // pop-up after the draft: false | "ask" (real match?) | "save" (who won?)
+    voice: null,          // last voice result shown under the search box (see voiceResult)
     pairFirst: null       // double pick: the first hero of the player's own pair (tap "＋ Pair")
   };
 
@@ -111,6 +112,7 @@
     state.draft = E.createDraft(state.mode, state.options);
     state.selectedHeroId = null;
     state.pairFirst = null;
+    state.voice = null;
     state.showDone = false;
     save();
     render();
@@ -146,6 +148,7 @@
     toast(result.action.team.toUpperCase() + (result.action.type === "ban" ? " banned " : " picked ") + h.name +
       (result.action.lane ? " → " + result.action.lane : ""));
     state.selectedHeroId = null;
+    state.voice = null;
     if (state.pairFirst === heroId || !E.isHeroAvailable(state.draft, state.pairFirst)) state.pairFirst = null;
     // Last ban/pick done: ask clearly whether to save the result (new users may miss the tab)
     if (E.isComplete(state.draft)) state.showDone = "ask";
@@ -161,6 +164,7 @@
     const r = E.skipBan(state.draft);
     if (!r.ok) { toast(r.error, true); return; }
     toast(r.action.team.toUpperCase() + " skipped a ban");
+    state.voice = null;
     state.selectedHeroId = null;
     if (E.isComplete(state.draft)) state.showDone = "ask";
     save();
@@ -172,9 +176,79 @@
     if (!removed) { toast("Nothing to undo.", true); return; }
     state.showDone = false;
     state.pairFirst = null;
+    state.voice = null;
     toast(removed.skipped ? "Undid skipped ban" : "Undid " + removed.type + " of " + MLBB.heroById[removed.heroId].name);
     save();
     render();
+  }
+
+  /* ---------- Voice: "Lancelot" selects, "Ban Lancelot" / "Pick Lancelot" locks in ----------
+     v = the answer of voiceSearch.understand(). Afterwards a small box under the search shows
+     what was heard, with other possible heroes; tapping one corrects it and is remembered.   */
+  function setSearch(text) {
+    state.filters.search = text;
+    $("searchInput").value = text;
+  }
+
+  function voiceResult(v) {
+    state.voice = null;
+    const step = E.currentStep(state.draft);
+    const h = v.heroId ? MLBB.heroById[v.heroId] : null;
+    const shown = { heard: v.heard, action: v.action, heroId: v.heroId, others: v.others, locked: null, note: "" };
+
+    if (h && v.action && v.sure && step && step.type === v.action && E.canUse(state.draft, h.id)) {
+      setSearch("");                                     // show the whole hero pool again for the next turn
+      if (lockIn(h.id)) shown.locked = state.draft.actions[state.draft.actions.length - 1];
+    } else if (h) {
+      setSearch(h.name);
+      state.selectedHeroId = h.id;
+      if (!step) shown.note = "The draft is already complete.";
+      else if (!E.canUse(state.draft, h.id)) shown.note = h.name + " is already used.";
+      else if (v.action && step.type !== v.action) shown.note = "It's a " + step.type + " turn now, so nothing was " + (v.action === "ban" ? "banned" : "picked") + ".";
+      else if (v.action) shown.note = "Not sure, so nothing was " + (v.action === "ban" ? "banned" : "picked") + " yet.";
+      toast("🎤 " + (shown.note || h.name), !!shown.note);
+    } else {
+      setSearch("");                                     // so the right hero can be tapped in the list
+      toast("🎤 Heard “" + v.heard + "”. Which hero is it?", true);
+    }
+    state.voice = shown;
+    render();
+  }
+
+  // The player tapped the right hero: remember the word, and fix a wrong ban / pick
+  function correctVoice(heroId) {
+    const v = state.voice;
+    const actions = state.draft.actions;
+    MLBB.voiceSearch.learn(v.heard, heroId);
+    const redo = v.locked && actions[actions.length - 1] === v.locked;
+    if (redo) { E.undo(state.draft); state.showDone = false; }
+    const step = E.currentStep(state.draft);
+    if (v.action && step && step.type === v.action && E.canUse(state.draft, heroId)) {
+      setSearch("");
+      lockIn(heroId);
+      return;
+    }
+    if (redo) actions.push(v.locked);                    // the other hero can't be used: keep things as they were
+    state.voice = null;
+    state.selectedHeroId = heroId;
+    setSearch(MLBB.heroById[heroId].name);
+    render();
+  }
+
+  function renderVoice() {
+    const box = $("voiceBox"), v = state.voice, esc = MLBB.ui.escapeHtml;
+    box.hidden = !v;
+    if (!v) { box.innerHTML = ""; return; }
+    const h = v.heroId ? MLBB.heroById[v.heroId] : null;
+    // Not locked yet but a command was given: the best guess can be confirmed with one tap too
+    const step = E.currentStep(state.draft);
+    const confirmTop = h && v.action && !v.locked && step && step.type === v.action && E.canUse(state.draft, h.id);
+    const ids = (confirmTop ? [h.id] : []).concat(v.others);
+    box.innerHTML = '<span>🎤 Heard “' + esc(v.heard) + '”' +
+      (h ? " → <b>" + (v.locked ? (v.locked.type === "ban" ? "Banned " : "Picked ") : "") + esc(h.name) + "</b>. " : ". ") + esc(v.note) +
+      " " + (h && !ids.length ? (v.locked ? "Wrong? Press Undo." : "") : h && !confirmTop ? "Wrong? Tap the right hero:" : "Tap the hero you said" + (h ? ":" : " here or in the list below, and I'll remember it:")) + "</span>" +
+      ids.map(function (id) { return '<button type="button" class="btn btn-small" data-voice-hero="' + id + '">' + esc(MLBB.heroById[id].name) + "</button>"; }).join("") +
+      '<button type="button" class="btn btn-small voice-close" data-voice-close aria-label="Close">✕</button>';
   }
 
   /* ---------------- 3. RENDER (redraw everything) ---------------- */
@@ -207,6 +281,7 @@
     const scoreMap = {};
     results.forEach(function (r) { scoreMap[r.heroId] = r; });
 
+    renderVoice();
     MLBB.heroGrid.renderGrid($("heroGrid"), draft, state.filters, state.selectedHeroId, scoreMap, state.sortBy);
 
     // DOUBLE PICK (the team picks 2 heroes in a row, sharing one timer):
@@ -391,17 +466,15 @@
 
     // Filters
     $("searchInput").addEventListener("input", function (e) { state.filters.search = e.target.value.trim(); render(); });
-    // 🎤 Voice search: say a hero name -> it is found and selected (player still presses BAN / PICK)
-    MLBB.voiceSearch.attach($("searchInput"), function (heroId, heard) {
-      const h = MLBB.heroById[heroId];
-      state.filters.search = h.name;
-      $("searchInput").value = h.name;
-      state.selectedHeroId = heroId;
-      render();
-      toast("🎤 " + h.name + (E.canUse(state.draft, heroId) ? "" : " (already used)"));
-    }, function (heard) {
-      if (heard === "__blocked") toast("Microphone is blocked. Allow it in the browser settings to use voice search.", true);
-      else toast(heard ? "🎤 Heard “" + heard + "” — no hero with that name. Try again." : "🎤 Didn't hear anything. Tap 🎤 and say a hero name.", true);
+    // 🎤 Voice: "Lancelot" selects the hero, "Ban Lancelot" / "Pick Lancelot" does it at once
+    MLBB.voiceSearch.attach($("searchInput"), voiceResult, function (reason) {
+      if (reason === "__blocked") toast("Microphone is blocked. Allow it in the browser settings to use voice search.", true);
+      else toast("🎤 Didn't hear anything. Tap 🎤 and say “Ban Lancelot” or “Pick Lancelot”.", true);
+    });
+    $("voiceBox").addEventListener("click", function (e) {
+      const btn = e.target.closest("[data-voice-hero]");
+      if (btn) { correctVoice(Number(btn.dataset.voiceHero)); return; }
+      if (e.target.closest("[data-voice-close]")) { state.voice = null; render(); }
     });
     [["laneFilter", "lane"], ["roleFilter", "role"]].forEach(function (pair) {
       $(pair[0]).addEventListener("change", function (e) { state.filters[pair[1]] = e.target.value; render(); });
@@ -412,6 +485,13 @@
       const tile = e.target.closest("[data-hero]");
       if (!tile) return;
       state.selectedHeroId = Number(tile.dataset.hero);
+      // Voice didn't know the word: the hero tapped now is the one that was said (only selected, not locked)
+      if (state.voice && !state.voice.heroId) {
+        if (MLBB.voiceSearch.learn(state.voice.heard, state.selectedHeroId)) {
+          toast("Got it: “" + state.voice.heard + "” = " + MLBB.heroById[state.selectedHeroId].name);
+        }
+        state.voice = null;
+      }
       render();
     });
     $("heroGrid").addEventListener("dblclick", function (e) {
