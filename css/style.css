@@ -871,6 +871,12 @@ body {
 .voice-btn.listening { background: #c42634; border-color: #ff8a95; animation: voice-pulse 1s ease-in-out infinite; }
 @keyframes voice-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 94, .6); } 50% { box-shadow: 0 0 0 8px rgba(255, 77, 94, 0); } }
 
+/* What was heard, with other possible heroes to tap */
+.voice-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; padding: 8px 10px; font-size: 13px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.voice-box[hidden] { display: none; }
+.voice-box .voice-close { margin-left: auto; }
+
 /* ---------- Suggestions: best now + 2 boxes + enemy prediction ---------- */
 .sb-label { font-size: 11px; letter-spacing: .08em; color: var(--gold); font-weight: 700; margin: 2px 0 4px; }
 .phase-chip { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.06); color: var(--muted, #9aa3b5); }
