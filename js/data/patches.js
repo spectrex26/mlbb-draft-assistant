@@ -1,7 +1,7 @@
 ﻿/* =====================================================================
    PATCH HISTORY  (js/data/patches.js) - GENERATED FILE.
    Re-create with tools\fetch-patches.ps1
-   Source: Liquipedia (CC-BY-SA 3.0). Newest patch: 2026-12-16 (2.2.38 added by hand from the official notes; next run from the PC replaces it with Liquipedia data)
+   Source: Liquipedia (CC-BY-SA 3.0). Newest patch: 2026-12-16
    changes: { heroId: "buff" | "nerf" | "adjust" | "revamp" }
 
    You can also add a patch by hand (copy a line, newest at the bottom).
@@ -10,7 +10,7 @@ window.MLBB = window.MLBB || {};
 MLBB.patches = [
     { name: "2.1.18", release: "2025-09-17", changes: {"130":"adjust","4":"adjust","7":"buff","40":"nerf","15":"buff","112":"buff","108":"buff","26":"buff","73":"nerf","28":"adjust"} },
     { name: "2.1.18a", release: "2025-09-29", changes: {"4":"buff"} },
-    { name: "2.1.18b", release: "2025-10-24", changes: {"112":"buff","76":"buff","15":"adjust"} },
+    { name: "2.1.18b", release: "2025-10-24", changes: {"112":"buff","76":"buff","15":"nerf"} },
     { name: "2.1.30", release: "2025-11-04", changes: {"43":"revamp","57":"buff","121":"buff","89":"buff","10":"buff","20":"buff","85":"buff","14":"buff","54":"buff","39":"buff","25":"adjust","130":"adjust","6":"nerf","122":"nerf","9":"nerf","28":"nerf","112":"buff","95":"nerf","59":"nerf","76":"buff","15":"nerf"} },
     { name: "2.1.30a", release: "2025-11-27", changes: {"24":"buff","28":"nerf","30":"buff","43":"buff","57":"buff","64":"buff","73":"nerf","74":"nerf","96":"buff","110":"buff"} },
     { name: "2.1.40", release: "2025-12-18", changes: {"131":"adjust","7":"adjust","10":"buff","12":"buff","16":"buff","36":"buff","43":"buff","44":"nerf","47":"nerf","48":"nerf","53":"nerf","55":"nerf","62":"buff","72":"buff","77":"buff","80":"buff","81":"buff","84":"buff","91":"buff","93":"adjust","99":"buff","103":"buff","113":"buff","126":"buff","128":"adjust","129":"adjust"} },
@@ -27,5 +27,5 @@ MLBB.patches = [
     { name: "2.2.16a", release: "2026-10-14", changes: {"11":"nerf","133":"nerf","37":"nerf","103":"nerf","68":"buff"} },
     { name: "2.2.23", release: "2026-11-11", changes: {"102":"revamp","3":"buff","10":"nerf","43":"buff","45":"nerf","66":"adjust","67":"buff","70":"adjust","81":"adjust","82":"buff","86":"nerf","88":"buff","114":"adjust","121":"buff"} },
     { name: "2.2.23a", release: "2026-12-02", changes: {"41":"buff","43":"buff","63":"buff","70":"adjust","87":"buff","102":"adjust"} },
-    { name: "2.2.38", release: "2026-12-16", changes: {"105":"buff","8":"buff","114":"buff","81":"buff","3":"buff","108":"buff","124":"buff","34":"buff","27":"buff","75":"buff","61":"buff","90":"buff","49":"buff","35":"buff","111":"buff","20":"buff","74":"buff","88":"buff","119":"buff","95":"buff","60":"buff","86":"nerf","99":"nerf","96":"nerf","130":"nerf","68":"nerf","43":"adjust","16":"adjust","120":"adjust","33":"adjust","101":"adjust","9":"adjust","28":"adjust","131":"adjust","4":"adjust","129":"adjust","109":"adjust","112":"adjust","42":"adjust","7":"adjust","72":"adjust","134":"adjust"} }
+    { name: "2.2.38", release: "2026-12-16", changes: {"134":"adjust","86":"nerf","105":"buff","8":"buff","114":"buff","43":"adjust","16":"nerf","81":"buff","3":"buff","120":"buff","33":"adjust","108":"buff","124":"buff","99":"nerf","101":"buff","34":"buff","9":"buff","28":"nerf","131":"buff","4":"buff","129":"buff","109":"adjust","27":"buff","75":"buff","61":"buff","112":"buff","90":"buff","49":"buff","35":"buff","111":"buff","20":"buff","74":"buff","96":"nerf","130":"nerf","88":"buff","119":"buff","95":"buff","68":"nerf","42":"adjust","7":"adjust","72":"adjust"} }
 ];
