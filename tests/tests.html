@@ -430,6 +430,20 @@
           ["ban Chou", "ban show", "ban Joe", "banjo", "Ben Chow"].forEach(function (t) { said(t, "ban", "Chou", true); });
           ["pick Chou", "Pikachu", "pick two", "pick you", "big chow", "picture"].forEach(function (t) { said(t, "pick", "Chou", true); });
           ["pick Ling", "pig link", "pickling"].forEach(function (t) { said(t, "pick", "Ling", true); });
+          // Heard by a real player's mic: "Ban" -> "Bane", "Pick" -> "Big"
+          ["Bane Ling", "bane link", "baneling"].forEach(function (t) { said(t, "ban", "Ling", true); });
+          ["Bane Chou", "bane show"].forEach(function (t) { said(t, "ban", "Chou", true); });
+          ["Big Chou", "big show", "big two"].forEach(function (t) { said(t, "pick", "Chou", true); });
+          said("Big Ling", "pick", "Ling", true);
+          said("Bane Gatotkaca", "ban", "Gatotkaca", true);
+          said("big Gatotkaca", "pick", "Gatotkaca", true);
+          said("Gatot Kaca", null, "Gatotkaca", true);
+          said("got a catch a", null, "Gatotkaca", true);
+          ["Bane Bane", "ban Bane", "ban ban", "bane ban"].forEach(function (t) { said(t, "ban", "Bane", true); });
+          said("Bane", null, "Bane", true);
+          said("Ben a data", null, "Benedetta", true);
+          check("“Bane” / “Big” + any hero is a command", MLBB.heroes.every(function (h) {
+            return [["bane", "ban"], ["big", "pick"]].every(function (a) { const u = V.understand([a[0] + " " + h.name]); return u.heroId === h.id && u.action === a[1] && u.sure; }); }));
           said("ban Joy", "ban", "Joy", true);
           said(["ban Joy", "ban Joe"], "ban", "Joy", true);
           said(["banana", "ban Nana"], "ban", "Nana", true);

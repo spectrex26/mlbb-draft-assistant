@@ -38,6 +38,9 @@
     // Short names are the hardest: speech engines turn them into normal words
     "link": "Ling", "links": "Ling", "lyn": "Ling", "lynn": "Ling", "leng": "Ling", "lingo": "Ling", "lean": "Ling", "laying": "Ling",
     "chow": "Chou", "chew": "Chou", "show": "Chou", "shoe": "Chou", "shows": "Chou", "chu": "Chou", "choo": "Chou",
+    "ben a data": "Benedetta", "benedict a": "Benedetta", "gatot": "Gatotkaca", "gatotkacha": "Gatotkaca", "gatokaca": "Gatotkaca", "gotokaca": "Gatotkaca", "gotkaca": "Gatotkaca",
+    "gatorkaca": "Gatotkaca", "gatekaca": "Gatotkaca", "gatorade": "Gatotkaca", "godotkaca": "Gatotkaca", "got a catch a": "Gatotkaca",
+    "got to catch": "Gatotkaca", "got catch": "Gatotkaca", "gotta catch": "Gatotkaca", "god of kaca": "Gatotkaca", "cattle kaca": "Gatotkaca",
     "chou": "Chou", "chao": "Chou", "chop": "Chou", "zhou": "Chou",
     "cho": "Chou", "chau": "Chou", "cow": "Chou", "ciao": "Chou", "tchau": "Chou", "joe": "Chou", "jo": "Chou",
     "choose": "Chou", "chose": "Chou", "choke": "Chou", "throw": "Chou",
@@ -59,13 +62,16 @@
     "okay", "ok", "yes", "no", "yeah", "good", "nice", "sorry", "wait", "next", "me", "my", "lane", "gold", "mid", "exp", "jungle", "roam", "go", "hey", "hi", "hello"];
 
   // "Ban" / "Pick" at the start of what was said = do it now.
-  // LOOSE = other words speech engines write for "ban" / "pick" ("Van Ling", "big Chou");
+  // LOOSE = other words speech engines write for "ban" / "pick" ("Bane Ling", "big Chou");
   // they only count when a hero name follows.
   const COMMAND = { ban: "ban", bans: "ban", banned: "ban", pick: "pick", picks: "pick", picked: "pick" };
-  const LOOSE = { bang: "ban", band: "ban", bend: "ban", van: "ban", ben: "ban", bun: "ban", bam: "ban", been: "ban", pan: "ban",
-    peak: "pick", peek: "pick", pig: "pick", big: "pick", pic: "pick", pics: "pick", pink: "pick", pitch: "pick", peck: "pick" };
-  // Common words that mean Chou only right after "ban" / "pick" ("pick two")
-  const AFTER_COMMAND = { two: "Chou", too: "Chou", to: "Chou", true: "Chou", you: "Chou" };
+  const LOOSE = {};
+  ("bang band bend van ben bun bam been pan bane bain bein bean bin bent bank bonn pen pain pine pun pant man fan than").split(" ")
+    .forEach(function (w) { LOOSE[w] = "ban"; });
+  ("peak peek pig big pic pics pink pitch peck big beg bick bic bing beak pit pix picky pack peg pico kick tick thick click fick quick speak peep").split(" ")
+    .forEach(function (w) { LOOSE[w] = "pick"; });
+  // Common words that mean this hero only right after "ban" / "pick" ("pick two", "ban ban")
+  const AFTER_COMMAND = { two: "Chou", too: "Chou", to: "Chou", true: "Chou", you: "Chou", ban: "Bane" };
   // Command and name written as one word
   const GLUED = { pikachu: ["pick", "Chou"], picachu: ["pick", "Chou"], picture: ["pick", "Chou"], pictures: ["pick", "Chou"],
     banjo: ["ban", "Chou"], bancho: ["ban", "Chou"], banning: ["ban", "Ling"], pickling: ["pick", "Ling"] };
@@ -196,8 +202,11 @@
     if (!m) return { action: COMMAND[all] || null, rest: COMMAND[all] ? "" : all };
     if (COMMAND[m[1]]) return { action: COMMAND[m[1]], rest: m[2] };
     if (LOOSE[m[1]]) {
-      const whole = match(all), rest = match(m[2]);
-      if (rest && (!whole || rest.score >= whole.score)) return { action: LOOSE[m[1]], rest: m[2] };
+      // Compare with the WHOLE phrase as one name ("Ben a data" = Benedetta), not with its first
+      // word alone: in "Bane Ling" the word "Bane" is the command, not the hero.
+      const rest = match(m[2]), k = key(all), keys = heroKeys();
+      const whole = Math.max.apply(null, Object.keys(keys).map(function (x) { return similarity(k, x); }));
+      if (AFTER_COMMAND[key(m[2])] || (rest && rest.score >= whole)) return { action: LOOSE[m[1]], rest: m[2] };
     }
     return { action: null, rest: all };
   }
@@ -213,10 +222,10 @@
         only[heroIdByName(GLUED[word][1])] = 0.97;
         return { action: GLUED[word][0], map: only };
       }
-      const g = word.match(/^(ban|pick|pic|pik)(.{3,})$/);     // "banling"
+      const g = word.match(/^(bane|bang|ban|ben|pick|pic|pik|pig|big)(.{3,})$/);     // "banling"
       if (!taught && g && /^[a-z]+$/.test(cmd.rest)) {
         const whole = match(word), rest = match(g[2]);
-        if (rest && rest.score >= 0.9 && !(whole && whole.score >= 0.9)) return { action: g[1] === "ban" ? "ban" : "pick", map: scores(g[2]) };
+        if (rest && rest.score >= 0.9 && !(whole && whole.score >= 0.9)) return { action: g[1][0] === "b" && g[1] !== "big" ? "ban" : "pick", map: scores(g[2]) };
       }
     }
     const map = scores(cmd.rest);
@@ -253,9 +262,17 @@
 
   /* Put a 🎤 button after the search box.
      onResult(understood) gets the answer of understand();
-     onFail(reason) when there was nothing to read ("" = no speech,
-     "__blocked" = microphone not allowed).                            */
-  function attach(input, onResult, onFail) {
+     onFail(reason) when there was nothing to read ("" = no speech, "__blocked" =
+     microphone not allowed, "__nomic" = no microphone, "__network" = no connection);
+     onHearing(text) shows the words while the player is still speaking.
+
+     Speech engines often hear a short name ("Ling", "Chou") while listening but
+     then stop WITHOUT a final answer. So the words heard so far are kept, and
+     used when no final answer comes.                                        */
+  const QUIET_MS = 900;      // hero already clear and nothing new said: finish now
+  const FINISH_MS = 1500;    // longest wait for the final answer after that
+
+  function attach(input, onResult, onFail, onHearing) {
     if (!engine() || !input) return;
     const btn = document.createElement("button");
     btn.type = "button";
@@ -266,33 +283,75 @@
     btn.textContent = "🎤";
     input.insertAdjacentElement("afterend", btn);
 
-    let rec = null;
-    function stop() { btn.classList.remove("listening"); rec = null; }
+    let current = null;      // the listening session, or null
 
     btn.addEventListener("click", function () {
-      if (rec) { rec.abort(); stop(); return; }
-      rec = new (engine())();
+      if (current) { current.finish(); return; }         // 2nd tap = "I'm done speaking"
+      listen(true);
+    });
+
+    function listen(mayRetry) {
+      const rec = new (engine())();
       rec.lang = "en-US";
-      rec.interimResults = false;
+      rec.interimResults = true;
       rec.maxAlternatives = 5;
-      btn.classList.add("listening");
-      let handled = false;
+      let done = false, soFar = [], timer = null, stopping = false;
+
+      // One answer per session, so a hero is never banned twice
+      function end(report) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        current = null;
+        btn.classList.remove("listening");
+        try { rec.abort(); } catch (e) { /* already stopped */ }
+        report();
+      }
+      function answer(alts) { end(function () { onResult(understand(alts)); }); }
+      // No final answer: use the words heard so far
+      function giveUp(reason) {
+        if (soFar.length) answer(soFar);
+        else if (reason === "" && mayRetry && !stopping) end(function () { listen(false); });   // missed a short word: listen once more
+        else end(function () { onFail(reason); });
+      }
+      function finish() {
+        if (stopping) { giveUp(""); return; }
+        stopping = true;
+        clearTimeout(timer);
+        timer = setTimeout(function () { giveUp(""); }, FINISH_MS);
+        try { rec.stop(); } catch (e) { giveUp(""); }
+      }
+
       rec.onresult = function (e) {
-        if (handled) return;                             // one answer per tap, never ban twice
-        const alts = Array.prototype.map.call(e.results[0], function (a) { return a.transcript.trim(); })
+        if (done) return;
+        const parts = Array.prototype.slice.call(e.results);
+        const text = function (r, i) { return r[i] ? r[i].transcript.trim() : ""; };
+        const last = parts[parts.length - 1];
+        const before = parts.slice(0, -1).map(function (r) { return text(r, 0); }).join(" ");
+        const alts = Array.prototype.map.call(last, function (_, i) { return (before + " " + text(last, i)).trim(); })
           .filter(function (t) { return t; });
-        if (!alts.length) return;                        // onend reports "didn't hear anything"
-        handled = true;
-        onResult(understand(alts));
+        if (!alts.length) return;                        // empty answer: keep what was heard before
+        const final = parts.every(function (r) { return r.isFinal; });
+        if (final) {
+          // The final text sometimes "corrects" a hero name into other words: then use the earlier words
+          answer(understand(alts).heroId || !soFar.length || !understand(soFar).heroId ? alts : soFar);
+          return;
+        }
+        soFar = alts;
+        if (onHearing) onHearing(alts[0]);
+        if (stopping) return;
+        clearTimeout(timer);
+        if (understand(alts).sure) timer = setTimeout(finish, QUIET_MS);
       };
       rec.onerror = function (e) {
-        if (handled) return;
-        handled = true;
-        onFail(e.error === "not-allowed" || e.error === "service-not-allowed" ? "__blocked" : "");
+        const why = { "not-allowed": "__blocked", "service-not-allowed": "__blocked", "audio-capture": "__nomic", "network": "__network" };
+        giveUp(why[e.error] || "");
       };
-      rec.onend = function () { if (!handled) onFail(""); stop(); };
-      try { rec.start(); } catch (err) { stop(); }
-    });
+      rec.onend = function () { giveUp(""); };
+      current = { finish: finish };
+      btn.classList.add("listening");
+      try { rec.start(); } catch (err) { end(function () { onFail(""); }); }
+    }
   }
 
   window.MLBB = window.MLBB || {};
