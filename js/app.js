@@ -194,9 +194,12 @@
     state.voice = null;
     const step = E.currentStep(state.draft);
     const h = v.heroId ? MLBB.heroById[v.heroId] : null;
-    const shown = { heard: v.heard, action: v.action, heroId: v.heroId, others: v.others, locked: null, note: "" };
+    // Only one thing can happen in a turn, and the mic mixes up "ban" and "pick" ("big", "Bane"):
+    // either word + a hero does what this turn is for.
+    const action = v.action && step ? step.type : null;
+    const shown = { heard: v.heard, action: action, heroId: v.heroId, others: v.others, locked: null, note: "" };
 
-    if (h && v.action && v.sure && step && step.type === v.action && E.canUse(state.draft, h.id)) {
+    if (h && action && v.sure && E.canUse(state.draft, h.id)) {
       setSearch("");                                     // show the whole hero pool again for the next turn
       if (lockIn(h.id)) shown.locked = state.draft.actions[state.draft.actions.length - 1];
     } else if (h) {
@@ -204,8 +207,7 @@
       state.selectedHeroId = h.id;
       if (!step) shown.note = "The draft is already complete.";
       else if (!E.canUse(state.draft, h.id)) shown.note = h.name + " is already used.";
-      else if (v.action && step.type !== v.action) shown.note = "It's a " + step.type + " turn now, so nothing was " + (v.action === "ban" ? "banned" : "picked") + ".";
-      else if (v.action) shown.note = "Not sure, so nothing was " + (v.action === "ban" ? "banned" : "picked") + " yet.";
+      else if (action) shown.note = "Not sure, so nothing was " + (action === "ban" ? "banned" : "picked") + " yet.";
       toast("🎤 " + (shown.note || h.name), !!shown.note);
     } else {
       setSearch("");                                     // so the right hero can be tapped in the list
@@ -469,7 +471,11 @@
     // 🎤 Voice: "Lancelot" selects the hero, "Ban Lancelot" / "Pick Lancelot" does it at once
     MLBB.voiceSearch.attach($("searchInput"), voiceResult, function (reason) {
       if (reason === "__blocked") toast("Microphone is blocked. Allow it in the browser settings to use voice search.", true);
+      else if (reason === "__nomic") toast("🎤 No microphone found. Check that it is connected.", true);
+      else if (reason === "__network") toast("🎤 Voice search needs internet. Check your connection.", true);
       else toast("🎤 Didn't hear anything. Tap 🎤 and say “Ban Lancelot” or “Pick Lancelot”.", true);
+    }, function (text) {
+      toast("🎤 " + text + "…");
     });
     $("voiceBox").addEventListener("click", function (e) {
       const btn = e.target.closest("[data-voice-hero]");

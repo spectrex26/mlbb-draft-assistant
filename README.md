@@ -229,7 +229,8 @@ To run the GitHub part right now: GitHub → *Actions* tab → *Auto-update data
 **https://spectrex26.github.io/mlbb-draft-assistant/** — hosted free on GitHub Pages.
 
 - **🎤 Voice search:** tap the microphone next to *Search hero…* and say **"Ban Lancelot"** or
-  **"Pick Lancelot"**: it is banned / picked at once for the team on turn (Undo takes it back). Say only the name to select
+  **"Pick Lancelot"**: it is banned / picked at once for the team on turn (Undo takes it back). The mic mixes up
+  "ban" and "pick" ("Bane", "big"), so either word + a hero does what the turn is for. Say only the name to select
   the hero. If the wrong hero was heard, tap the right one in the box under the search; that word is remembered on this device (`js/ui/voiceSearch.js`, uses the browser's own speech recognition —
   Chrome, Edge, Android, iPhone Safari; the button is hidden where it isn't supported). Short names that speech engines turn into
   normal words ("Ling" → "link", "Chou" → "show") are matched by how they sound; filler words ("okay", "gold lane") are ignored.
